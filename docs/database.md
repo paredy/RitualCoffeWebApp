@@ -70,6 +70,9 @@ Se conserva el esquema existente.
 
 Índices: `slug` único; `{ isActive: 1, sortOrder: 1 }`.
 
+Creación mediante `POST /api/v1/barista/categories`, con sesión del personal, origen permitido
+y CSRF. Devuelve `201`, o `409` para slugs duplicados. Consulta [los pasos para Apidog](autenticacion.md#crear-una-categoría-desde-apidog).
+
 ## products — `Product`
 
 | Campos | Tipo y reglas |
@@ -202,6 +205,10 @@ impedir su modificación arbitraria. No existe un controlador público de audito
 
 Índices: `slug` único; `{ classification: 1, isPublished: 1, sortOrder: 1 }`.
 No tiene referencias a otras colecciones. Almacena especies/variedades botánicas, no bebidas.
+
+La API expone `GET /api/v1/coffee-types` solo para publicados. POST, PUT, PATCH de publicación
+y DELETE bajo `/api/v1/barista/coffee-types` requieren sesión de personal, origen permitido
+y CSRF. Consulta [endpoints, validaciones y ejemplos para Apidog](coffee-types.md).
 
 ## Límites de los esquemas
 

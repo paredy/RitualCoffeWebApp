@@ -185,6 +185,125 @@ se necesitará un limitador compartido o equivalente en infraestructura.
 La API no confía por defecto en `X-Forwarded-For`. Antes de desplegar detrás de Nginx,
 configura únicamente los proxies de confianza para que el límite use la IP real del cliente.
 
+## Crear una categoría desde Apidog
+
+La API permite crear categorías con una sesión activa de administrador o barista:
+
+```http
+POST http://localhost:3000/api/v1/barista/categories
+Origin: http://localhost:5173
+Content-Type: application/json
+X-CSRF-Token: <csrfToken-completo-de-login-o-me>
+```
+
+Apidog debe conservar la cookie `ritual_session` de login para `localhost`. No se utiliza
+Bearer ni Basic Auth: la autenticación se realiza por cookie. Copia el token CSRF completo,
+sin comillas ni espacios, y usa exactamente el nombre de cabecera `X-CSRF-Token`.
+
+Body JSON mínimo:
+
+```json
+{
+  "name": "Cafés calientes",
+  "slug": "cafes-calientes"
+}
+```
+
+También admite `description`, `imageUrl`, `sortOrder` e `isActive`:
+
+| Campo | Reglas |
+| --- | --- |
+| `name` | Obligatorio, String recortado de 2–80 caracteres |
+| `slug` | Obligatorio, String recortado y normalizado a minúsculas, segmentos alfanuméricos ASCII separados por guiones |
+| `description` | String opcional, máximo 500 caracteres, vacío por defecto; null no admitido |
+| `imageUrl` | String opcional (también admite rutas relativas) o null; null por defecto |
+| `sortOrder` | Entero seguro no negativo, 0 por defecto; no admite cadenas ni null |
+| `isActive` | Boolean, true por defecto; no admite cadenas ni null |
+
+Los campos desconocidos y cualquier parámetro de consulta se rechazan. Respuesta `201`:
+
+```json
+{
+  "data": {
+    "id": "507f1f77bcf86cd799439011",
+    "name": "Cafés calientes",
+    "slug": "cafes-calientes",
+    "description": "",
+    "imageUrl": null,
+    "sortOrder": 0,
+    "isActive": true
+  }
+}
+```
+
+`createdAt` y `updatedAt` se guardan automáticamente, pero no forman parte de la respuesta.
+Una categoría inactiva también se crea con `201`: se devuelve el registro creado directamente,
+sin pasar por los filtros de la consulta pública. Solo las activas aparecen en
+`GET /api/v1/menu/categories`. El `slug` devuelto puede usarse como `category` al probar la
+creación de productos.
+
+Errores: `400` para datos inválidos, `401` sin sesión válida, `403` sin origen o CSRF
+correctos y `409` si el slug normalizado ya existe. La unicidad se aplica en MongoDB,
+incluidas solicitudes concurrentes. Configura Apidog para esperar `201`, no `200`.
+
+La gestión completa de categorías sigue pendiente. Las suites e2e se ejecutan sin paralelismo entre archivos, porque comparten
+`ritual_coffee_test` y la prueba del primer administrador comprueba globalmente los usuarios.
+
+## Administrar productos desde Apidog
+
+Los cuatro métodos de escritura de productos requieren una sesión activa de administrador
+o barista, un origen permitido y el token CSRF de esa misma sesión:
+
+| Método | Ruta (prefijo `/api/v1`) | Operación |
+| --- | --- | --- |
+| POST | `/barista/products` | Crear un producto |
+| PUT | `/barista/products/:id` | Actualizar un producto |
+| PATCH | `/barista/products/:id/toggle-availability` | Alternar disponibilidad |
+| DELETE | `/barista/products/:id` | Eliminar un producto |
+
+Inicia sesión o consulta `GET /api/v1/auth/me` para obtener `csrfToken`. Apidog debe enviar
+la cookie de la sesión y estas cabeceras en cada operación:
+
+```http
+Origin: http://localhost:5173
+Content-Type: application/json
+X-CSRF-Token: <csrfToken-completo-de-la-misma-sesion>
+```
+
+Para crear, usa `POST http://localhost:3000/api/v1/barista/products` con JSON:
+
+```json
+{
+  "name": "Café americano",
+  "category": "cafes-calientes",
+  "price": 3.5,
+  "isAvailable": true
+}
+```
+
+La categoría debe existir y estar activa para que este ejemplo se devuelva en el menú.
+Para actualizar, envía por ejemplo `{"price": 4}` como Body de PUT. Para PATCH y DELETE,
+puedes seleccionar Body JSON con `{}`. La creación responde `201`; la actualización,
+alternancia de disponibilidad y eliminación correctas responden `200`.
+
+Sin sesión válida se devuelve `401`; sin origen permitido o CSRF válido, `403`. Una cookie
+revocada al cerrar sesión no permite reutilizar las operaciones. Las peticiones rechazadas
+por estos controles no crean, actualizan, alternan ni eliminan productos.
+Las lecturas `GET /menu/products` y `GET /menu/products/:slug` siguen siendo públicas.
+
+POST, PUT y PATCH devuelven el producto guardado en `data` mediante una consulta administrativa,
+sin los filtros del menú público. Crear un producto con `isAvailable: false` responde `201`;
+actualizarlo o alternar su disponibilidad responde `200` tanto al desactivar como al reactivar.
+La respuesta conserva los mismos campos e importes como cadenas decimales. Los productos
+no disponibles, ocultos, archivados o con categoría inactiva siguen excluidos de las lecturas
+públicas. PUT y PATCH mantienen `404` cuando el producto solicitado no existe.
+
+Para comprobarlo en Apidog, envía PATCH con `{}` dos veces: la primera invierte el estado
+actual y la segunda lo restaura. Ambas respuestas deben ser `200` e incluir `data.isAvailable`
+con el estado resultante. Si tu producto inicialmente está disponible, desaparecerá del menú
+público después del primer PATCH y reaparecerá después del segundo, siempre que cumpla las
+demás reglas de publicación.
+
 ## Crear el primer administrador local
 
 Con MongoDB encendido y desde la raíz:

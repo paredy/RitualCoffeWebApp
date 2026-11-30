@@ -2,7 +2,7 @@
 
 Aplicación web progresiva (**PWA**) para una cafetería. Incluye un sitio público donde los clientes consultan información y menú, y un área para baristas desde la que, cuando estén implementadas esas funcionalidades, podrán administrar productos y registrar/gestionar las órdenes del día.
 
-> **Estado actual:** proyecto en desarrollo con React + Vite + TypeScript + Tailwind CSS + React Router; NestJS + Fastify + Mongoose; MongoDB local con Docker Compose. La API ofrece lectura pública del menú y autenticación del personal por username con sesiones. Las rutas del barista en el frontend siguen siendo **pantallas provisionales sin conectar a la autenticación**. El frontend consume el menú público y la API de administración del catálogo. La autorización de las operaciones de catálogo y la gestión real de órdenes siguen pendientes.
+> **Estado actual:** proyecto en desarrollo con React + Vite + TypeScript + Tailwind CSS + React Router; NestJS + Fastify + Mongoose; MongoDB local con Docker Compose. La API ofrece lectura pública del menú y autenticación del personal por username con sesiones. Las rutas del barista en el frontend siguen siendo **pantallas provisionales sin conectar a la autenticación**. El frontend consume el menú público y tiene llamadas a la API de administración del catálogo. Crear categorías y escribir productos exige cookie de sesión, origen permitido y token CSRF en el backend; integrar esos requisitos en el frontend y la gestión real de órdenes sigue pendiente.
 
 La API incluye consulta pública de categorías y productos publicados/disponibles mediante
 `GET /api/v1/menu/categories`, `GET /api/v1/menu/products` y `GET /api/v1/menu/products/:slug`.
@@ -12,6 +12,18 @@ El frontend consume estos endpoints.
 El backend incluye `POST /api/v1/auth/login`, `GET /api/v1/auth/me` y
 `POST /api/v1/auth/logout`. Consulta [el contrato de autenticación e integración para frontend](docs/autenticacion.md).
 Para crear el primer administrador local: `pnpm.cmd --dir apps/api users:create-admin`.
+
+Para crear categorías desde la API: `POST /api/v1/barista/categories`, con cookie de sesión,
+origen autorizado y `X-CSRF-Token`. Body mínimo: `name` y `slug`; respuesta `201`.
+Los pasos completos están en [la guía de autenticación y Apidog](docs/autenticacion.md#crear-una-categoría-desde-apidog).
+
+Los métodos `POST`, `PUT`, `PATCH` y `DELETE` bajo `/api/v1/barista/products` también
+exigen cookie de sesión, origen autorizado y `X-CSRF-Token`. Consulta
+[cómo probar productos en Apidog](docs/autenticacion.md#administrar-productos-desde-apidog).
+
+Los tipos de café publicados se consultan con `GET /api/v1/coffee-types`.
+Su creación, actualización, publicación y eliminación bajo `/api/v1/barista/coffee-types`
+requieren sesión, origen permitido y CSRF. Consulta [la guía de Coffee Types para Apidog](docs/coffee-types.md).
 
 ## 1. Funciones previstas
 
