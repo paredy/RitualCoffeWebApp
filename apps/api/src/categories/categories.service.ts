@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { mongo, type Model } from 'mongoose';
+import type { CreateCategoryDto } from './dto/create-category.dto.js';
+import type { CategoryResponseDto } from './dto/category-response.dto.js';
 import { Category } from './schemas/category.schema.js';
 import {
   toPublicCategory,
@@ -13,6 +15,33 @@ export class CategoriesService {
   constructor(
     @InjectModel(Category.name) private readonly categories: Model<Category>,
   ) {}
+
+  async create(dto: CreateCategoryDto): Promise<{ data: CategoryResponseDto }> {
+    try {
+      const category = await this.categories.create({
+        name: dto.name,
+        slug: dto.slug,
+        ...(dto.description === undefined
+          ? {}
+          : { description: dto.description }),
+        ...(dto.imageUrl === undefined ? {} : { imageUrl: dto.imageUrl }),
+        ...(dto.sortOrder === undefined ? {} : { sortOrder: dto.sortOrder }),
+        ...(dto.isActive === undefined ? {} : { isActive: dto.isActive }),
+      });
+      return {
+        data: {
+          ...toPublicCategory(category),
+          sortOrder: category.sortOrder,
+          isActive: category.isActive,
+        },
+      };
+    } catch (error) {
+      if (error instanceof mongo.MongoServerError && error.code === 11000) {
+        throw new ConflictException('Ya existe una categoría con ese slug');
+      }
+      throw error;
+    }
+  }
 
   async listPublic(): Promise<{ data: PublicCategoryResponseDto[] }> {
     const categories = await this.categories
