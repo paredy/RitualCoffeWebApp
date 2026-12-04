@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router';
 import { Menu, X, Clock, MapPin, Sparkles } from 'lucide-react';
 import { Button, WhatsAppIcon, InstagramIcon } from '../../shared/ui';
@@ -7,6 +7,10 @@ import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.pathname]);
 
   const navLinks = [
     { to: '/', label: 'Inicio' },
@@ -46,8 +50,8 @@ export function PublicLayout() {
                     key={link.to}
                     to={link.to}
                     className={`px-3.5 py-2 text-sm font-medium transition-all duration-200 rounded-full ${isMenuLink
-                        ? 'bg-gold text-forest font-bold shadow-xs hover:bg-gold-hover'
-                        : 'text-forest/80 hover:text-forest hover:bg-forest/5'
+                      ? 'bg-gold text-forest font-bold shadow-xs hover:bg-gold-hover'
+                      : 'text-forest/80 hover:text-forest hover:bg-forest/5'
                       } ${isActive
                         ? isMenuLink
                           ? 'underline decoration-forest decoration-2 underline-offset-4'
@@ -61,19 +65,12 @@ export function PublicLayout() {
               })}
             </nav>
 
-            {/* Right actions: Menu Button & Barista Link */}
+            {/* Right actions: Menu Button */}
             <div className="hidden sm:flex items-center gap-2.5">
               <Link to="/menu">
                 <Button variant="gold" size="sm" rightIcon={<Sparkles className="w-3.5 h-3.5" />}>
                   Ver Carta
                 </Button>
-              </Link>
-              <Link
-                to="/barista"
-                className="text-xs text-sage hover:text-forest font-medium border border-sage/30 hover:border-forest/50 px-3 py-1.5 rounded-full transition-colors"
-                title="Acceso exclusivo para el personal"
-              >
-                Barista
               </Link>
             </div>
 
@@ -129,8 +126,8 @@ export function PublicLayout() {
                   to={link.to}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center justify-between py-3 px-4 rounded-2xl text-lg font-serif transition-colors ${isMenuLink
-                      ? 'bg-gold text-forest font-bold shadow-sm'
-                      : 'text-cream/90 hover:bg-forest-light'
+                    ? 'bg-gold text-forest font-bold shadow-sm'
+                    : 'text-cream/90 hover:bg-forest-light'
                     }`}
                 >
                   <span
@@ -153,17 +150,6 @@ export function PublicLayout() {
                 </Link>
               );
             })}
-
-            <div className="pt-6 border-t border-forest-light mt-4 space-y-4">
-              <Link
-                to="/barista"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between py-2.5 px-4 rounded-xl text-sm text-gold hover:bg-forest-light font-medium"
-              >
-                <span>Acceso Barista / Operaciones</span>
-                <span className="text-xs">→</span>
-              </Link>
-            </div>
 
             {/* Info in drawer */}
             <div className="mt-auto pt-6 text-xs text-cream/60 space-y-2">
@@ -220,6 +206,7 @@ export function PublicLayout() {
                 <li><Link to="/talleres" className="hover:text-gold transition-colors">Talleres & Catas</Link></li>
                 <li><Link to="/menu" className="hover:text-gold transition-colors">Menú de Temporada</Link></li>
                 <li><Link to="/visitanos" className="hover:text-gold transition-colors">Horarios y Ubicación</Link></li>
+                <li><Link to="/login" className="hover:text-gold transition-colors">Iniciar Sesión</Link></li>
               </ul>
             </div>
 

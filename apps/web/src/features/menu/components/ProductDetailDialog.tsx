@@ -31,13 +31,13 @@ export function ProductDetailDialog({
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-6 items-stretch text-cream">
         {/* Left Column: Image (clean without overlay badges) */}
         <div className="md:col-span-5 flex flex-col">
-          <div className="relative w-full h-44 sm:h-52 md:h-full md:min-h-[290px] md:max-h-[380px] rounded-2xl overflow-hidden bg-forest-light/60 border border-gold/30 shadow-inner">
+          <div className="relative w-full aspect-[4/3] max-h-72 sm:max-h-80 md:aspect-auto md:h-full md:min-h-[300px] md:max-h-[380px] rounded-2xl overflow-hidden bg-forest-light/60 border border-gold/30 shadow-inner">
             {product.image && !imageError ? (
               <img
                 src={product.image}
                 alt={product.name}
                 onError={() => setImageError(true)}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-center"
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-cream/40 bg-forest-light/60 p-6 text-center">
@@ -62,12 +62,11 @@ export function ProductDetailDialog({
             <h2 className="font-serif text-3xl sm:text-4xl font-normal sm:font-medium text-cream leading-tight tracking-wide">
               {product.name}
             </h2>
-            <div className="flex items-center gap-3 mt-2">
-              {!isFiltrados ? (
-                <span className="text-xl sm:text-2xl font-serif font-semibold text-gold">
-                  {formattedPrice}
-                </span>
-              ) : (
+            <div className="flex items-center flex-wrap gap-3 mt-2">
+              <span className="text-xl sm:text-2xl font-serif font-semibold text-gold">
+                {formattedPrice}
+              </span>
+              {isFiltrados && (
                 <span className="text-xs uppercase tracking-wider font-semibold text-gold bg-gold/15 px-3 py-1 rounded-full border border-gold/30 font-sans">
                   Método de Filtrado Manual
                 </span>
