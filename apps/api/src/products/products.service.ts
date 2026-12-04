@@ -134,6 +134,31 @@ export class ProductsService {
     return { data: toPublicProduct(product) };
   }
 
+  // Administrative writes must return the saved product even when it is not public.
+  // Keep the response field allowlist without applying publication filters.
+  private async findForWriteResponse(
+    id: Types.ObjectId,
+  ): Promise<{ data: PublicProductResponseDto }> {
+    const [product] = await this.products
+      .aggregate<PublicProductRecord>([
+        { $match: { _id: id } },
+        {
+          $lookup: {
+            from: this.categories.collection.name,
+            localField: 'categoryId',
+            foreignField: '_id',
+            as: 'category',
+            pipeline: [{ $project: { _id: 1, name: 1, slug: 1 } }],
+          },
+        },
+        { $unwind: '$category' },
+        { $project: publicProjection },
+      ])
+      .exec();
+    if (!product) throw new NotFoundException('Producto no encontrado');
+    return { data: toPublicProduct(product) };
+  }
+
   async create(dto: CreateProductDto): Promise<{ data: PublicProductResponseDto }> {
     let categoryDoc = null;
     if (Types.ObjectId.isValid(dto.category)) {
@@ -191,7 +216,7 @@ export class ProductsService {
       sortOrder,
     });
 
-    return this.findPublicBySlug(created.slug);
+    return this.findForWriteResponse(created._id);
   }
 
   async update(id: string, dto: UpdateProductDto): Promise<{ data: PublicProductResponseDto }> {
@@ -230,7 +255,7 @@ export class ProductsService {
     if (dto.isAvailable !== undefined) product.isAvailable = dto.isAvailable;
 
     await product.save();
-    return this.findPublicBySlug(product.slug);
+    return this.findForWriteResponse(product._id);
   }
 
   async toggleAvailability(id: string): Promise<{ data: PublicProductResponseDto }> {
@@ -241,7 +266,7 @@ export class ProductsService {
     }
     product.isAvailable = !product.isAvailable;
     await product.save();
-    return this.findPublicBySlug(product.slug);
+    return this.findForWriteResponse(product._id);
   }
 
   async delete(id: string): Promise<{ success: boolean }> {

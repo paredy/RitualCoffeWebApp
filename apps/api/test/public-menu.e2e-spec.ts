@@ -66,7 +66,7 @@ describe('Menú público (Fastify + MongoDB aislado)', () => {
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
     );
-    configureHttpApp(app);
+    await configureHttpApp(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
     for (const name of ['Category', 'Product']) {
@@ -238,10 +238,26 @@ describe('Menú público (Fastify + MongoDB aislado)', () => {
         'currency',
         'imageUrl',
         'isAvailable',
+        'origin',
+        'roastLevel',
+        'tastingNotes',
+        'extractionMethod',
+        'temperature',
+        'allergens',
+        'isSpecialty',
         'variants',
         'extras',
       ].sort(),
     );
+    expect(data).toMatchObject({
+      origin: null,
+      roastLevel: null,
+      tastingNotes: [],
+      extractionMethod: null,
+      temperature: null,
+      allergens: [],
+      isSpecialty: false,
+    });
     expect(response.body).not.toContain('privado');
     expect(response.body).not.toContain('$numberDecimal');
   });

@@ -7,12 +7,17 @@ import {
   Patch,
   Post,
   Put,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthOriginGuard } from '../auth/guards/auth-origin.guard.js';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard.js';
+import { CsrfGuard } from '../auth/guards/csrf.guard.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import { ProductsService } from './products.service.js';
 
 @Controller('barista/products')
+@UseGuards(AuthOriginGuard, SessionAuthGuard, CsrfGuard)
 export class BaristaProductsController {
   constructor(
     @Inject(ProductsService) private readonly products: ProductsService,
