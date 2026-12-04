@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from '../users/users.module.js';
 import { Session, SessionSchema } from './schemas/session.schema.js';
@@ -10,10 +10,11 @@ import { LoginRateLimiter } from './login-rate-limiter.service.js';
 import { AuthOriginGuard } from './guards/auth-origin.guard.js';
 import { SessionAuthGuard } from './guards/session-auth.guard.js';
 import { CsrfGuard } from './guards/csrf.guard.js';
+import { AdminGuard } from './guards/admin.guard.js';
 
 @Module({
   imports: [
-    UsersModule,
+    forwardRef(() => UsersModule),
     MongooseModule.forFeature([{ name: Session.name, schema: SessionSchema }]),
   ],
   controllers: [AuthController],
@@ -25,13 +26,16 @@ import { CsrfGuard } from './guards/csrf.guard.js';
     AuthOriginGuard,
     SessionAuthGuard,
     CsrfGuard,
+    AdminGuard,
   ],
   exports: [
     AuthService,
     AuthSettings,
+    PasswordService,
     SessionAuthGuard,
     AuthOriginGuard,
     CsrfGuard,
+    AdminGuard,
     MongooseModule,
   ],
 })

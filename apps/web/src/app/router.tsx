@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { PublicLayout } from './layouts/PublicLayout';
 import { BaristaLayout } from './layouts/BaristaLayout';
+import { RequireAuth } from '../features/auth/components/RequireAuth';
+import { LoginPage } from '../features/auth/pages/LoginPage';
 
 // Public pages
 import { HomePage } from '../features/public-site/pages/HomePage';
@@ -14,6 +16,7 @@ import { MenuPage } from '../features/menu/pages/MenuPage';
 import { BaristaOrdersPage } from '../features/barista/pages/BaristaOrdersPage';
 import { BaristaPOSPage } from '../features/barista/pages/BaristaPOSPage';
 import { BaristaMenuPage } from '../features/barista/pages/BaristaMenuPage';
+import { AdminUsersPage } from '../features/admin/pages/AdminUsersPage';
 
 export const router = createBrowserRouter([
   {
@@ -44,11 +47,19 @@ export const router = createBrowserRouter([
         path: 'visitanos',
         Component: VisitUsPage,
       },
+      {
+        path: 'login',
+        Component: LoginPage,
+      },
     ],
   },
   {
     path: '/barista',
-    Component: BaristaLayout,
+    element: (
+      <RequireAuth>
+        <BaristaLayout />
+      </RequireAuth>
+    ),
     children: [
       {
         index: true,
@@ -65,6 +76,10 @@ export const router = createBrowserRouter([
       {
         path: 'menu',
         Component: BaristaMenuPage,
+      },
+      {
+        path: 'users',
+        Component: AdminUsersPage,
       },
     ],
   },

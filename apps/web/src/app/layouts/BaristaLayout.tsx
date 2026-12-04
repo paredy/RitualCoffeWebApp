@@ -1,14 +1,25 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { ClipboardList, PlusCircle, UtensilsCrossed, ExternalLink } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { ClipboardList, PlusCircle, UtensilsCrossed, LogOut, Users } from 'lucide-react';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
+import { useAuth } from '../../features/auth/context/AuthContext';
 
 export function BaristaLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/', { replace: true });
+  };
 
   const baristaNav = [
-    { to: '/barista/orders', label: 'Comandas & Órdenes', icon: ClipboardList },
-    { to: '/barista/pos', label: 'Tomar Orden (POS)', icon: PlusCircle },
-    { to: '/barista/menu', label: 'Gestión del Menú', icon: UtensilsCrossed },
+    { to: '/barista/orders', label: 'Órdenes', icon: ClipboardList },
+    { to: '/barista/pos', label: 'Tomar Orden', icon: PlusCircle },
+    { to: '/barista/menu', label: 'Menú', icon: UtensilsCrossed },
+    ...(user?.role === 'admin'
+      ? [{ to: '/barista/users', label: 'Personal', icon: Users }]
+      : []),
   ];
 
   return (
@@ -21,11 +32,11 @@ export function BaristaLayout() {
             {/* Brand / Mode Indicator */}
             <div className="flex items-center gap-3">
               <Link to="/barista/orders" className="flex items-center gap-2.5">
-                <div className="w-11 h-11 rounded-xl overflow-hidden border border-gold/70 shadow-sm shrink-0 bg-forest flex items-center justify-center">
+                <div className="w-14 h-[60px] rounded-none overflow-hidden border-0 shrink-0 bg-forest flex items-center justify-center">
                   <img
                     src={logoImg}
                     alt="Ritual Coffee Lab Logo"
-                    className="w-full h-full object-cover object-center scale-[1.7]"
+                    className="w-full h-full object-cover object-center scale-[1.45]"
                   />
                 </div>
                 <div>
@@ -60,15 +71,23 @@ export function BaristaLayout() {
               })}
             </nav>
 
-            {/* Back to Client Site */}
-            <div className="flex items-center gap-3">
-              <Link
-                to="/"
-                className="flex items-center gap-1.5 text-xs text-cream/75 hover:text-gold transition-colors border border-forest-light px-3 py-1.5 rounded-full"
+            {/* User & Logout */}
+            <div className="flex items-center gap-2.5">
+              {user && (
+                <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-cream/75 px-2.5 py-1 rounded-full bg-forest-light/60">
+                  <span className="font-semibold text-cream">{user.name}</span>
+                  <span className="text-gold uppercase text-[10px] tracking-wider">{user.role}</span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 text-xs text-cream/75 hover:text-red-300 transition-colors border border-forest-light hover:border-red-400/50 px-3 py-1.5 rounded-full cursor-pointer"
+                title="Cerrar sesión"
               >
-                <span>Vista Cliente</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Salir</span>
+              </button>
             </div>
 
           </div>

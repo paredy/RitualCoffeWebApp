@@ -7,8 +7,6 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, onSelect }: ProductCardProps) {
-  const isFiltrados = product.category === 'filtrados';
-
   const formattedPrice = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -40,13 +38,11 @@ export function ProductCard({ product, onSelect }: ProductCardProps) {
         </p>
       </div>
 
-      {/* Right Column: Price (omitted for filtrados) & Eye Visualize Button */}
+      {/* Right Column: Price & Eye Visualize Button */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 pt-0.5">
-        {!isFiltrados && (
-          <span className="font-serif text-base sm:text-lg font-medium text-forest/90">
-            {formattedPrice}
-          </span>
-        )}
+        <span className="font-serif text-base sm:text-lg font-medium text-forest/90">
+          {formattedPrice}
+        </span>
         <button
           type="button"
           onClick={(e) => {
