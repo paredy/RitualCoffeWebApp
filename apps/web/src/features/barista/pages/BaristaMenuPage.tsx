@@ -8,7 +8,7 @@ import {
   deleteProduct,
   toggleProductAvailability,
 } from '../../menu/api/menuApi';
-import { Button, Modal, MethodIcon } from '../../../shared/ui';
+import { Button, Modal, AdaptiveDialog, MethodIcon } from '../../../shared/ui';
 import { Plus, Search, Edit2, Trash2, AlertTriangle, Coffee, Sparkles, Upload, X, Ban } from 'lucide-react';
 
 const EXTRACTION_METHODS = [
@@ -71,18 +71,22 @@ export function BaristaMenuPage() {
 
   // Open modal to add
   const handleOpenAdd = () => {
+    const initialCat: MenuCategory =
+      filterCategory === 'todos' ? 'espresso' : filterCategory;
+    const isCoffeeCat =
+      initialCat === 'espresso' || initialCat === 'filtrados' || initialCat === 'en-grano';
     setEditingProduct(null);
-    setPriceInput('4.00');
+    setPriceInput(initialCat === 'filtrados' ? '3.00' : '2.50');
     setFormData({
       name: '',
-      category: 'filtrados',
-      price: 4.00,
+      category: initialCat,
+      price: initialCat === 'filtrados' ? 3.00 : 2.50,
       description: '',
       origin: '',
-      roastLevel: 'Claro',
-      extractionMethod: 'Hario V60',
+      roastLevel: isCoffeeCat ? 'Claro' : undefined,
+      extractionMethod: initialCat === 'filtrados' ? 'Hario V60' : '',
       isAvailable: true,
-      isSpecialty: true,
+      isSpecialty: isCoffeeCat,
       image: '',
     });
     setIsFormModalOpen(true);
@@ -184,29 +188,9 @@ export function BaristaMenuPage() {
   });
 
   return (
-    <div className="space-y-6">
-      {/* Top action header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-forest/80 border border-forest-light p-6 rounded-3xl">
-        <div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-cream">
-            Configuración de Cafés de Especialidad & Menú
-          </h1>
-          <p className="text-xs sm:text-sm text-cream/70 mt-1">
-            Administra variedades, métodos de extracción recomendados y disponibilidad en barra.
-          </p>
-        </div>
-        <Button
-          variant="gold"
-          size="md"
-          leftIcon={<Plus className="w-4 h-4" />}
-          onClick={handleOpenAdd}
-        >
-          Agregar Café / Producto
-        </Button>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+    <div className="space-y-4">
+      {/* Top Bar: Search & Add Product Button */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cream/40" />
           <input
@@ -218,23 +202,142 @@ export function BaristaMenuPage() {
           />
         </div>
 
-        <select
-          value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value as any)}
-          className="w-full sm:w-auto px-4 py-2 rounded-xl bg-forest/50 border border-forest-light text-cream text-xs sm:text-sm focus:border-gold focus:outline-none cursor-pointer"
+        <Button
+          variant="gold"
+          size="md"
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={handleOpenAdd}
+          className="shrink-0"
         >
-          <option value="todos">Todas las Categorías</option>
-          <option value="filtrados">Métodos Filtrados</option>
-          <option value="espresso">Espresso & Leche</option>
-          <option value="frias">Bebidas Frías</option>
-          <option value="cocteles">Cócteles con Café</option>
-          <option value="pasteleria">Pastelería & Panadería</option>
-          <option value="en-grano">Café en Grano</option>
-        </select>
+          Agregar Nuevo Producto
+        </Button>
       </div>
 
-      {/* Table / Grid for Products */}
-      <div className="bg-forest/60 border border-forest-light rounded-3xl overflow-hidden shadow-lg">
+      {/* Category Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {[
+          { id: 'todos', label: 'Todos' },
+          { id: 'espresso', label: 'Espresso & Leche' },
+          { id: 'filtrados', label: 'Filtrados' },
+          { id: 'frias', label: 'Bebidas Frías' },
+          { id: 'cocteles', label: 'Cócteles con Café' },
+          { id: 'pasteleria', label: 'Sal y Dulce' },
+          { id: 'en-grano', label: 'Café en Grano' },
+        ].map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            onClick={() => setFilterCategory(cat.id as any)}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${filterCategory === cat.id
+                ? 'bg-gold text-forest font-bold shadow-xs'
+                : 'bg-forest/60 text-cream/75 hover:bg-forest-light border border-forest-light'
+              }`}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Mobile Cards List (no horizontal scroll) */}
+      <div className="md:hidden space-y-3">
+        {filtered.map((item) => (
+          <div
+            key={item.id}
+            className="bg-forest/60 border border-forest-light rounded-2xl p-3.5 space-y-3 shadow-sm"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-12 rounded-xl overflow-hidden bg-forest-light shrink-0">
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gold">
+                      <Coffee className="w-5 h-5" />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm text-cream flex items-center gap-1.5 flex-wrap">
+                    <span className="truncate">{item.name}</span>
+                    {item.isSpecialty && (
+                      <span className="text-[10px] bg-gold/20 text-gold border border-gold/40 px-1.5 py-0.5 rounded-sm inline-flex items-center gap-0.5 shrink-0">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        <span>SCA</span>
+                      </span>
+                    )}
+                  </div>
+                  {item.origin && (
+                    <p className="text-[11px] text-cream/60 truncate mt-0.5">
+                      {item.origin}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <span className="font-mono text-sm font-bold text-gold shrink-0">
+                ${item.price.toFixed(2)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-forest-light/60">
+              <div className="flex items-center min-w-0">
+                {item.extractionMethod ? (
+                  <span className="inline-flex items-center gap-1 bg-forest-light/80 text-cream px-2 py-0.5 rounded-lg text-[11px] font-medium truncate">
+                    <MethodIcon method={item.extractionMethod} className="w-3.5 h-3.5 text-gold shrink-0" />
+                    <span className="truncate">{item.extractionMethod}</span>
+                  </span>
+                ) : (
+                  <span className="text-[11px] capitalize text-cream/80 bg-forest-light/60 px-2 py-0.5 rounded-lg truncate">
+                    {item.category}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggleAvailability(item.id)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer transition-all ${item.isAvailable
+                      ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-600/50'
+                      : 'bg-terracotta/20 text-terracotta-light border border-terracotta/50'
+                    }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${item.isAvailable ? 'bg-emerald-400' : 'bg-terracotta'
+                      }`}
+                  />
+                  <span>{item.isAvailable ? 'En Carta' : 'Agotado'}</span>
+                </button>
+                <div className="flex items-center gap-3 pl-2 border-l border-forest-light/70">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(item)}
+                    aria-label={`Editar ${item.name}`}
+                    className="p-2 rounded-xl border border-forest-light text-cream/80 hover:text-gold hover:border-gold/50 hover:bg-forest-light transition-colors cursor-pointer"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenDelete(item)}
+                    aria-label={`Eliminar ${item.name}`}
+                    className="p-2 rounded-xl border border-forest-light text-cream/80 hover:text-terracotta-light hover:border-terracotta/50 hover:bg-forest-light transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Table for Products */}
+      <div className="hidden md:block bg-forest/60 border border-forest-light rounded-3xl overflow-hidden shadow-lg">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs sm:text-sm text-cream/90">
             <thead className="bg-forest border-b border-forest-light uppercase tracking-wider text-[11px] text-gold font-semibold">
@@ -311,8 +414,8 @@ export function BaristaMenuPage() {
                     <button
                       onClick={() => handleToggleAvailability(item.id)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition-all ${item.isAvailable
-                          ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-600/50 hover:bg-emerald-900'
-                          : 'bg-terracotta/20 text-terracotta-light border border-terracotta/50 hover:bg-terracotta/30'
+                        ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-600/50 hover:bg-emerald-900'
+                        : 'bg-terracotta/20 text-terracotta-light border border-terracotta/50 hover:bg-terracotta/30'
                         }`}
                     >
                       <span
@@ -324,18 +427,18 @@ export function BaristaMenuPage() {
                   </td>
 
                   <td className="py-4 px-6 text-right">
-                    <div className="inline-flex items-center gap-2">
+                    <div className="inline-flex items-center gap-4">
                       <button
                         onClick={() => handleOpenEdit(item)}
                         aria-label={`Editar ${item.name}`}
-                        className="p-1.5 rounded-lg text-cream/70 hover:text-gold hover:bg-forest-light transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-forest-light/80 text-cream/75 hover:text-gold hover:border-gold/50 hover:bg-forest-light transition-colors cursor-pointer"
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleOpenDelete(item)}
                         aria-label={`Eliminar ${item.name}`}
-                        className="p-1.5 rounded-lg text-cream/70 hover:text-terracotta-light hover:bg-forest-light transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-forest-light/80 text-cream/75 hover:text-terracotta-light hover:border-terracotta/50 hover:bg-forest-light transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -348,283 +451,304 @@ export function BaristaMenuPage() {
         </div>
       </div>
 
-      {/* Add / Edit Product Modal with Extraction Method Icon Selector */}
-      <Modal
+      {/* Add / Edit Product Dialog (BottomSheet on mobile, Modal on desktop) */}
+      <AdaptiveDialog
         isOpen={isFormModalOpen}
         onClose={() => setIsFormModalOpen(false)}
-        title={editingProduct ? 'Configurar Café / Producto' : 'Agregar Café de Especialidad'}
+        title={editingProduct ? 'Editar Producto' : 'Nuevo Producto'}
         maxWidth="lg"
       >
-        <form onSubmit={handleSaveProduct} className="space-y-5 pt-2">
-          <div>
-            <label className="text-xs font-semibold text-sage uppercase tracking-wider block mb-1">
-              Nombre del Café / Bebida *
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.name || ''}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm font-medium"
-              placeholder="Ej: V60 Típica Mejorado Loja"
-            />
-          </div>
+        {(() => {
+          const activeCat = (
+            formData.category && formData.category !== 'todos'
+              ? formData.category
+              : 'espresso'
+          ) as Exclude<MenuCategory, 'todos'>;
+          const isCoffeeCategory =
+            activeCat === 'espresso' || activeCat === 'filtrados' || activeCat === 'en-grano';
+          const showMethodSelector = activeCat === 'espresso' || activeCat === 'filtrados';
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-semibold text-sage uppercase tracking-wider block mb-1">
-                Categoría *
-              </label>
-              <select
-                value={formData.category}
-                onChange={(e) => {
-                  const newCat = e.target.value as MenuCategory;
-                  let newMethod = formData.extractionMethod;
-                  if (newCat === 'espresso') {
-                    newMethod = ''; // Sin método sugerido por defecto
-                  } else if (newCat === 'filtrados') {
-                    newMethod = newMethod || 'Hario V60';
-                  } else {
-                    newMethod = '';
-                  }
-                  setFormData({ ...formData, category: newCat, extractionMethod: newMethod });
-                }}
-                className="w-full px-3 py-2.5 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm"
-              >
-                <option value="filtrados">Métodos Filtrados</option>
-                <option value="espresso">Espresso & Leche</option>
-                <option value="frias">Bebidas Frías</option>
-                <option value="cocteles">Cócteles con Café</option>
-                <option value="pasteleria">Pastelería & Panadería</option>
-                <option value="en-grano">Café en Grano</option>
-              </select>
-            </div>
+          const categoryTabs: { id: Exclude<MenuCategory, 'todos'>; label: string }[] = [
+            { id: 'espresso', label: 'Espresso & Leche' },
+            { id: 'filtrados', label: 'Filtrados' },
+            { id: 'frias', label: 'Bebidas Frías' },
+            { id: 'cocteles', label: 'Cócteles' },
+            { id: 'pasteleria', label: 'Sal y Dulce' },
+            { id: 'en-grano', label: 'En Grano' },
+          ];
 
-            <div>
-              <label className="text-xs font-semibold text-sage uppercase tracking-wider block mb-1">
-                Precio ($ USD) *
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                required
-                value={priceInput}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(',', '.');
-                  if (raw === '' || /^\d*\.?\d*$/.test(raw)) {
-                    setPriceInput(raw);
-                  }
-                }}
-                placeholder="4.00"
-                className="w-full px-3 py-2.5 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm font-mono font-semibold"
-              />
-            </div>
-          </div>
+          const namePlaceholderMap: Record<Exclude<MenuCategory, 'todos'>, string> = {
+            espresso: 'Ej: Capuccino Grande (9 oz)',
+            filtrados: 'Ej: V60 (250 ml)',
+            frias: 'Ej: Cold Brew Tónica',
+            cocteles: 'Ej: Carajillo Ritual',
+            pasteleria: 'Ej: Croissant de Almendras',
+            'en-grano': 'Ej: Loja Saraguro 250g',
+          };
 
-          {/* Imagen del Producto (URL o Archivo) */}
-          <div>
-            <label className="text-xs font-semibold text-sage uppercase tracking-wider block mb-1">
-              Imagen del Producto (URL o Archivo)
-            </label>
-            <div className="flex gap-2 items-center">
-              <input
-                type="text"
-                value={formData.image || ''}
-                onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                className="flex-1 px-3 py-2 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm"
-                placeholder="Pega un enlace de imagen (https://...) o sube una foto"
-              />
-              <label className="px-3.5 py-2 rounded-xl bg-cream-dark hover:bg-gold/20 text-forest text-xs font-semibold cursor-pointer border border-cream-dark transition-colors flex items-center gap-1.5 shrink-0">
-                <Upload className="w-4 h-4 text-forest" />
-                <span>Subir Foto</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        setFormData((prev) => ({ ...prev, image: reader.result as string }));
-                      };
-                      reader.readAsDataURL(file);
-                    }
-                  }}
-                />
-              </label>
-            </div>
+          const descPlaceholderMap: Record<Exclude<MenuCategory, 'todos'>, string> = {
+            espresso: 'Ej: Espresso doble con leche texturizada...',
+            filtrados: 'Ej: Notas a jazmín, miel, acidez cítrica brillante...',
+            frias: 'Ej: Extracción en frío con hielo y tónica artesanal...',
+            cocteles: 'Ej: Espresso doble, licor 43 y toque cítrico...',
+            pasteleria: 'Ej: Hojaldre artesanal horneado con almendras...',
+            'en-grano': 'Ej: Tueste medio, notas a cacao, panela y frutos rojos...',
+          };
 
-            {formData.image && (
-              <div className="mt-2.5 flex items-center gap-3 p-2.5 bg-cream-light rounded-xl border border-cream-dark">
-                <img
-                  src={formData.image}
-                  alt="Vista previa"
-                  className="w-14 h-14 rounded-lg object-cover border border-cream-dark shrink-0"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-forest truncate">Vista previa de imagen</p>
-                  <p className="text-[11px] text-sage truncate">
-                    {formData.image.startsWith('data:') ? 'Imagen cargada desde archivo local' : formData.image}
-                  </p>
+          const handleSelectCategory = (newCat: MenuCategory) => {
+            const coffeeCat =
+              newCat === 'espresso' || newCat === 'filtrados' || newCat === 'en-grano';
+            const newMethod =
+              newCat === 'filtrados'
+                ? formData.extractionMethod || 'Hario V60'
+                : newCat === 'espresso'
+                  ? ''
+                  : '';
+            setFormData({
+              ...formData,
+              category: newCat,
+              extractionMethod: newMethod,
+              origin: coffeeCat ? formData.origin : '',
+              isSpecialty: coffeeCat ? (formData.isSpecialty ?? true) : false,
+            });
+          };
+
+          return (
+            <form onSubmit={handleSaveProduct} className="space-y-4 pt-1">
+              {/* Category Tabs inside Form */}
+              <div>
+                <span className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1.5">
+                  Categoría *
+                </span>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5">
+                  {categoryTabs.map((tab) => {
+                    const isActive = activeCat === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => handleSelectCategory(tab.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+                          isActive
+                            ? 'bg-forest text-gold border-forest shadow-xs'
+                            : 'bg-cream text-forest/75 border-cream-dark hover:border-gold/50'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, image: '' }))}
-                  className="p-1.5 rounded-lg text-terracotta hover:bg-terracotta/10 text-xs font-medium cursor-pointer"
-                  title="Eliminar imagen"
-                >
-                  <X className="w-4 h-4" />
-                </button>
               </div>
-            )}
-          </div>
 
-          {/* Selector de Método Recomendado para Espresso & Leche (con opción 'Sin método sugerido') */}
-          {formData.category === 'espresso' && (
-            <div className="bg-cream p-4 rounded-2xl border border-cream-dark space-y-2.5">
-              <label className="text-xs font-semibold text-sage uppercase tracking-wider block flex items-center justify-between">
-                <span>Método de Filtrado (Opcional)</span>
-                <span className="text-gold font-bold normal-case text-xs">
-                  {formData.extractionMethod ? `Sugerido: ${formData.extractionMethod}` : 'Sin método sugerido'}
-                </span>
-              </label>
+              {/* Nombre y Precio */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-8">
+                  <label className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1">
+                    Nombre del Producto *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name || ''}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm font-medium"
+                    placeholder={namePlaceholderMap[activeCat]}
+                  />
+                </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                {/* Opción para no sugerir método */}
-                <button
-                  type="button"
-                  onClick={() => setFormData({ ...formData, extractionMethod: '' })}
-                  className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
-                    !formData.extractionMethod
-                      ? 'bg-forest text-gold border-gold shadow-xs font-semibold'
-                      : 'bg-cream-light text-forest/80 border-cream-dark hover:border-gold/50 hover:bg-cream-dark/50'
-                  }`}
-                >
-                  <Ban className={`w-4 h-4 shrink-0 ${!formData.extractionMethod ? 'text-gold' : 'text-sage'}`} />
-                  <span className="truncate">Sin método sugerido</span>
-                </button>
+                <div className="sm:col-span-4">
+                  <label className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1">
+                    Precio ($ USD) *
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    value={priceInput}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(',', '.');
+                      if (raw === '' || /^\d*\.?\d*$/.test(raw)) {
+                        setPriceInput(raw);
+                      }
+                    }}
+                    placeholder="3.00"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm font-mono font-semibold"
+                  />
+                </div>
+              </div>
 
-                {EXTRACTION_METHODS.map((m) => {
-                  const isSelected = formData.extractionMethod === m.id;
-                  return (
+              {/* Imagen del Producto (Solo Subir Foto) */}
+              <div>
+                <label className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1">
+                  Imagen del Producto
+                </label>
+                <label className="w-full px-4 py-2.5 rounded-xl bg-cream hover:bg-gold/15 text-forest text-xs font-semibold cursor-pointer border border-dashed border-cream-dark hover:border-gold transition-colors flex items-center justify-center gap-2">
+                  <Upload className="w-4 h-4 text-forest" />
+                  <span>{formData.image ? 'Cambiar Foto' : 'Subir Foto'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setFormData((prev) => ({ ...prev, image: reader.result as string }));
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                  />
+                </label>
+
+                {formData.image && (
+                  <div className="mt-2 flex items-center gap-3 p-2 bg-cream rounded-xl border border-cream-dark">
+                    <img
+                      src={formData.image}
+                      alt="Vista previa"
+                      className="w-12 h-12 rounded-lg object-cover border border-cream-dark shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold text-forest truncate">Foto seleccionada</p>
+                    </div>
                     <button
                       type="button"
-                      key={m.id}
-                      onClick={() => setFormData({ ...formData, extractionMethod: m.id })}
-                      className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
-                        isSelected
-                          ? 'bg-forest text-gold border-gold shadow-xs font-semibold'
-                          : 'bg-cream-light text-forest/80 border-cream-dark hover:border-gold/50 hover:bg-cream-dark/50'
-                      }`}
+                      onClick={() => setFormData((prev) => ({ ...prev, image: '' }))}
+                      className="p-1.5 rounded-lg text-terracotta hover:bg-terracotta/10 cursor-pointer shrink-0"
+                      title="Eliminar imagen"
                     >
-                      <MethodIcon method={m.key} className={`w-4 h-4 shrink-0 ${isSelected ? 'text-gold' : 'text-sage'}`} />
-                      <span className="truncate">{m.label}</span>
+                      <X className="w-4 h-4" />
                     </button>
-                  );
-                })}
+                  </div>
+                )}
               </div>
-            </div>
-          )}
 
-          {/* Selector de Método para Categoría 'Métodos Filtrados' */}
-          {formData.category === 'filtrados' && (
-            <div className="bg-cream p-4 rounded-2xl border border-cream-dark space-y-2.5">
-              <label className="text-xs font-semibold text-sage uppercase tracking-wider block flex items-center justify-between">
-                <span>Método de Filtrado *</span>
-                <span className="text-gold font-bold normal-case text-xs">
-                  Seleccionado: {formData.extractionMethod || 'Hario V60'}
-                </span>
-              </label>
+              {/* Método de Filtrado (solo Espresso & Leche y Filtrados) */}
+              {showMethodSelector && (
+                <div className="bg-cream p-3.5 rounded-2xl border border-cream-dark space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-semibold text-sage uppercase tracking-wider">
+                      {activeCat === 'filtrados' ? 'Método de Filtrado *' : 'Método Sugerido (Opcional)'}
+                    </label>
+                    <span className="text-gold-hover font-bold text-[11px] truncate">
+                      {formData.extractionMethod || 'Sin método'}
+                    </span>
+                  </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                {EXTRACTION_METHODS.map((m) => {
-                  const isSelected = formData.extractionMethod === m.id;
-                  return (
-                    <button
-                      type="button"
-                      key={m.id}
-                      onClick={() => setFormData({ ...formData, extractionMethod: m.id })}
-                      className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
-                        isSelected
-                          ? 'bg-forest text-gold border-gold shadow-xs font-semibold'
-                          : 'bg-cream-light text-forest/80 border-cream-dark hover:border-gold/50 hover:bg-cream-dark/50'
-                      }`}
-                    >
-                      <MethodIcon method={m.key} className={`w-4 h-4 shrink-0 ${isSelected ? 'text-gold' : 'text-sage'}`} />
-                      <span className="truncate">{m.label}</span>
-                    </button>
-                  );
-                })}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {activeCat === 'espresso' && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, extractionMethod: '' })}
+                        className={`flex items-center gap-2 p-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
+                          !formData.extractionMethod
+                            ? 'bg-forest text-gold border-gold shadow-xs font-semibold'
+                            : 'bg-cream-light text-forest/80 border-cream-dark hover:border-gold/50'
+                        }`}
+                      >
+                        <Ban className={`w-4 h-4 shrink-0 ${!formData.extractionMethod ? 'text-gold' : 'text-sage'}`} />
+                        <span className="truncate">Sin método</span>
+                      </button>
+                    )}
+
+                    {EXTRACTION_METHODS.map((m) => {
+                      const isSelected = formData.extractionMethod === m.id;
+                      return (
+                        <button
+                          type="button"
+                          key={m.id}
+                          onClick={() => setFormData({ ...formData, extractionMethod: m.id })}
+                          className={`flex items-center gap-2 p-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
+                            isSelected
+                              ? 'bg-forest text-gold border-gold shadow-xs font-semibold'
+                              : 'bg-cream-light text-forest/80 border-cream-dark hover:border-gold/50'
+                          }`}
+                        >
+                          <MethodIcon method={m.key} className={`w-4 h-4 shrink-0 ${isSelected ? 'text-gold' : 'text-sage'}`} />
+                          <span className="truncate">{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Origen / Finca (solo categorías de café) */}
+              {isCoffeeCategory && (
+                <div>
+                  <label className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1">
+                    Origen / Finca
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.origin || ''}
+                    onChange={(e) => setFormData({ ...formData, origin: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm"
+                    placeholder="Ej: Loja, Saraguro — Finca San Cayetano"
+                  />
+                </div>
+              )}
+
+              {/* Descripción */}
+              <div>
+                <label className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1">
+                  {isCoffeeCategory ? 'Descripción Sensorial & Notas' : 'Descripción'}
+                </label>
+                <textarea
+                  rows={2}
+                  value={formData.description || ''}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm"
+                  placeholder={descPlaceholderMap[activeCat]}
+                />
               </div>
-            </div>
-          )}
 
-          <div>
-            <label className="text-xs font-semibold text-sage uppercase tracking-wider block mb-1">
-              Origen / Finca (Ecuador)
-            </label>
-            <input
-              type="text"
-              value={formData.origin || ''}
-              onChange={(e) => setFormData({ ...formData, origin: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm"
-              placeholder="Ej: Loja, Saraguro — Finca San Cayetano"
-            />
-          </div>
+              {/* Opciones */}
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm text-forest">
+                  <input
+                    type="checkbox"
+                    checked={formData.isAvailable ?? true}
+                    onChange={(e) => setFormData({ ...formData, isAvailable: e.target.checked })}
+                    className="w-4 h-4 accent-gold rounded"
+                  />
+                  <span>Disponible en carta</span>
+                </label>
 
-          <div>
-            <label className="text-xs font-semibold text-sage uppercase tracking-wider block mb-1">
-              Descripción Sensorial & Notas
-            </label>
-            <textarea
-              rows={3}
-              value={formData.description || ''}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm"
-              placeholder="Notas a jazmín, miel, acidez málica brillante..."
-            />
-          </div>
+                {isCoffeeCategory && (
+                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm text-forest">
+                    <input
+                      type="checkbox"
+                      checked={formData.isSpecialty ?? false}
+                      onChange={(e) => setFormData({ ...formData, isSpecialty: e.target.checked })}
+                      className="w-4 h-4 accent-gold rounded"
+                    />
+                    <span className="flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-gold" />
+                      <span>Especialidad (SCA)</span>
+                    </span>
+                  </label>
+                )}
+              </div>
 
-          <div className="flex items-center gap-6 pt-2">
-            <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-forest">
-              <input
-                type="checkbox"
-                checked={formData.isAvailable ?? true}
-                onChange={(e) => setFormData({ ...formData, isAvailable: e.target.checked })}
-                className="w-4 h-4 accent-gold rounded"
-              />
-              <span>Disponible en carta</span>
-            </label>
-
-            <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-forest">
-              <input
-                type="checkbox"
-                checked={formData.isSpecialty ?? false}
-                onChange={(e) => setFormData({ ...formData, isSpecialty: e.target.checked })}
-                className="w-4 h-4 accent-gold rounded"
-              />
-              <span className="flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-gold" />
-                <span>Café de Especialidad (SCA)</span>
-              </span>
-            </label>
-          </div>
-
-          <div className="flex justify-end gap-3 pt-4 border-t border-cream-dark">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsFormModalOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" variant="gold" disabled={isSubmitting}>
-              {isSubmitting ? 'Guardando...' : editingProduct ? 'Guardar Cambios' : 'Crear Café'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-cream-dark">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsFormModalOpen(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit" variant="gold" disabled={isSubmitting}>
+                  {isSubmitting ? 'Guardando...' : editingProduct ? 'Guardar Cambios' : 'Crear Producto'}
+                </Button>
+              </div>
+            </form>
+          );
+        })()}
+      </AdaptiveDialog>
 
       {/* Delete Confirmation Modal */}
       <Modal

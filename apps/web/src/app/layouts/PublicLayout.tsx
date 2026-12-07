@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router';
 import { Menu, X, Clock, MapPin, Sparkles } from 'lucide-react';
 import { Button, WhatsAppIcon, InstagramIcon } from '../../shared/ui';
@@ -7,6 +7,10 @@ import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.pathname]);
 
   const navLinks = [
     { to: '/', label: 'Inicio' },
@@ -25,12 +29,12 @@ export function PublicLayout() {
           <div className="flex items-center justify-between h-20">
 
             {/* Brand Logo */}
-            <Link to="/" className="flex items-center group" aria-label="Ritual Coffee Lab - Inicio">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border-2 border-gold/70 shadow-md transition-all group-hover:scale-105 bg-forest shrink-0 flex items-center justify-center">
+            <Link to="/" className="self-start flex items-center group shrink-0 relative z-10" aria-label="Ritual Coffee Lab - Inicio">
+              <div className="w-[89px] h-[98px] sm:w-[108px] sm:h-[118px] lg:w-[124px] lg:h-[136px] rounded-none overflow-hidden border-0 bg-forest shrink-0 flex items-center justify-center transition-all duration-300">
                 <img
                   src={logoImg}
                   alt="Ritual Coffee Lab Logo"
-                  className="w-full h-full object-cover object-center scale-[1.7] group-hover:scale-[1.8] transition-transform duration-300"
+                  className="w-full h-full object-cover object-center scale-[1.45] group-hover:scale-[1.5] transition-transform duration-300"
                 />
               </div>
             </Link>
@@ -45,17 +49,15 @@ export function PublicLayout() {
                   <NavLink
                     key={link.to}
                     to={link.to}
-                    className={`px-3.5 py-2 text-sm font-medium transition-all duration-200 rounded-full ${
-                      isMenuLink
-                        ? 'bg-gold text-forest font-bold shadow-xs hover:bg-gold-hover'
-                        : 'text-forest/80 hover:text-forest hover:bg-forest/5'
-                    } ${
-                      isActive
+                    className={`px-3.5 py-2 text-sm font-medium transition-all duration-200 rounded-full ${isMenuLink
+                      ? 'bg-gold text-forest font-bold shadow-xs hover:bg-gold-hover'
+                      : 'text-forest/80 hover:text-forest hover:bg-forest/5'
+                      } ${isActive
                         ? isMenuLink
                           ? 'underline decoration-forest decoration-2 underline-offset-4'
                           : 'underline decoration-gold decoration-2 underline-offset-8 text-forest font-bold'
                         : ''
-                    }`}
+                      }`}
                   >
                     {link.label}
                   </NavLink>
@@ -63,19 +65,12 @@ export function PublicLayout() {
               })}
             </nav>
 
-            {/* Right actions: Menu Button & Barista Link */}
+            {/* Right actions: Menu Button */}
             <div className="hidden sm:flex items-center gap-2.5">
               <Link to="/menu">
                 <Button variant="gold" size="sm" rightIcon={<Sparkles className="w-3.5 h-3.5" />}>
                   Ver Carta
                 </Button>
-              </Link>
-              <Link
-                to="/barista"
-                className="text-xs text-sage hover:text-forest font-medium border border-sage/30 hover:border-forest/50 px-3 py-1.5 rounded-full transition-colors"
-                title="Acceso exclusivo para el personal"
-              >
-                Barista
               </Link>
             </div>
 
@@ -103,11 +98,11 @@ export function PublicLayout() {
         <div className="fixed inset-0 z-50 lg:hidden flex flex-col bg-forest text-cream animate-in fade-in duration-200">
           {/* Mobile Drawer Header */}
           <div className="flex items-center justify-between p-5 border-b border-forest-light">
-            <div className="w-12 h-12 rounded-2xl overflow-hidden border-2 border-gold/80 shadow-md bg-forest shrink-0 flex items-center justify-center">
+            <div className="w-[89px] h-[98px] rounded-none overflow-hidden border-0 bg-forest shrink-0 flex items-center justify-center">
               <img
                 src={logoImg}
                 alt="Ritual Coffee Lab Logo"
-                className="w-full h-full object-cover object-center scale-[1.7]"
+                className="w-full h-full object-cover object-center scale-[1.45]"
               />
             </div>
             <button
@@ -130,11 +125,10 @@ export function PublicLayout() {
                   key={link.to}
                   to={link.to}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center justify-between py-3 px-4 rounded-2xl text-lg font-serif transition-colors ${
-                    isMenuLink
-                      ? 'bg-gold text-forest font-bold shadow-sm'
-                      : 'text-cream/90 hover:bg-forest-light'
-                  }`}
+                  className={`flex items-center justify-between py-3 px-4 rounded-2xl text-lg font-serif transition-colors ${isMenuLink
+                    ? 'bg-gold text-forest font-bold shadow-sm'
+                    : 'text-cream/90 hover:bg-forest-light'
+                    }`}
                 >
                   <span
                     className={
@@ -148,26 +142,14 @@ export function PublicLayout() {
                     {link.label}
                   </span>
                   <span
-                    className={`text-xs uppercase tracking-widest font-sans ${
-                      isMenuLink ? 'text-forest/80 font-bold' : 'text-cream/60'
-                    }`}
+                    className={`text-xs uppercase tracking-widest font-sans ${isMenuLink ? 'text-forest/80 font-bold' : 'text-cream/60'
+                      }`}
                   >
                     Explorar
                   </span>
                 </Link>
               );
             })}
-
-            <div className="pt-6 border-t border-forest-light mt-4 space-y-4">
-              <Link
-                to="/barista"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between py-2.5 px-4 rounded-xl text-sm text-gold hover:bg-forest-light font-medium"
-              >
-                <span>Acceso Barista / Operaciones</span>
-                <span className="text-xs">→</span>
-              </Link>
-            </div>
 
             {/* Info in drawer */}
             <div className="mt-auto pt-6 text-xs text-cream/60 space-y-2">
@@ -196,11 +178,11 @@ export function PublicLayout() {
             {/* Col 1: Brand & Philosophy */}
             <div className="md:col-span-2 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-gold/70 shadow-md shrink-0 bg-forest flex items-center justify-center">
+                <div className="w-24 h-[105px] rounded-none overflow-hidden border-0 shrink-0 bg-forest flex items-center justify-center">
                   <img
                     src={logoImg}
                     alt="Ritual Coffee Lab Logo"
-                    className="w-full h-full object-cover object-center scale-[1.7]"
+                    className="w-full h-full object-cover object-center scale-[1.45]"
                   />
                 </div>
                 <span className="font-serif text-2xl font-bold tracking-tight text-cream">
@@ -224,6 +206,7 @@ export function PublicLayout() {
                 <li><Link to="/talleres" className="hover:text-gold transition-colors">Talleres & Catas</Link></li>
                 <li><Link to="/menu" className="hover:text-gold transition-colors">Menú de Temporada</Link></li>
                 <li><Link to="/visitanos" className="hover:text-gold transition-colors">Horarios y Ubicación</Link></li>
+                <li><Link to="/login" className="hover:text-gold transition-colors">Iniciar Sesión</Link></li>
               </ul>
             </div>
 

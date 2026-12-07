@@ -1,6 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { MenuCategory, Product } from '../types/menu';
 import { INITIAL_PRODUCTS } from '../data/mockMenu';
+import { getCsrfToken } from '../../auth/api/authApi';
+
+function baristaWriteHeaders(includeJsonContentType = true): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const csrfToken = getCsrfToken();
+  if (csrfToken) {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
+  return headers;
+}
 
 export interface ApiCategory {
   id: string;
@@ -91,7 +104,8 @@ export async function createProduct(payload: Partial<Product>): Promise<Product>
 
   const response = await fetch('/api/v1/barista/products', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    headers: baristaWriteHeaders(true),
     body: JSON.stringify(body),
   });
 
@@ -123,7 +137,8 @@ export async function updateProduct(id: string, payload: Partial<Product>): Prom
 
   const response = await fetch(`/api/v1/barista/products/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    headers: baristaWriteHeaders(true),
     body: JSON.stringify(body),
   });
 
@@ -139,6 +154,8 @@ export async function updateProduct(id: string, payload: Partial<Product>): Prom
 export async function toggleProductAvailability(id: string): Promise<Product> {
   const response = await fetch(`/api/v1/barista/products/${encodeURIComponent(id)}/toggle-availability`, {
     method: 'PATCH',
+    credentials: 'include',
+    headers: baristaWriteHeaders(false),
   });
 
   if (!response.ok) {
@@ -152,6 +169,8 @@ export async function toggleProductAvailability(id: string): Promise<Product> {
 export async function deleteProduct(id: string): Promise<boolean> {
   const response = await fetch(`/api/v1/barista/products/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    credentials: 'include',
+    headers: baristaWriteHeaders(false),
   });
 
   if (!response.ok) {
