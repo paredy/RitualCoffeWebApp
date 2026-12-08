@@ -26,11 +26,11 @@ export function PublicLayout() {
       {/* Top Banner & Header */}
       <header className="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-cream-dark/80 transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-20">
+          <div className="flex items-center justify-between h-24 lg:h-28">
 
             {/* Brand Logo */}
-            <Link to="/" className="self-start flex items-center group shrink-0 relative z-10" aria-label="Ritual Coffee Lab - Inicio">
-              <div className="w-[89px] h-[98px] sm:w-[108px] sm:h-[118px] lg:w-[124px] lg:h-[136px] rounded-none overflow-hidden border-0 bg-forest shrink-0 flex items-center justify-center transition-all duration-300">
+            <Link to="/" className="flex items-center group shrink-0" aria-label="Ritual Coffee Lab - Inicio">
+              <div className="w-[88px] h-24 lg:w-[104px] lg:h-28 rounded-none overflow-hidden border-0 bg-forest shrink-0 flex items-center justify-center transition-all duration-300">
                 <img
                   src={logoImg}
                   alt="Ritual Coffee Lab Logo"
