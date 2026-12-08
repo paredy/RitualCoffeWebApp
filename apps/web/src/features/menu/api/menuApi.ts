@@ -74,7 +74,9 @@ export function mapApiProductToProduct(apiProd: ApiProduct): Product {
 }
 
 export async function fetchPublicProducts(limit = 50): Promise<Product[]> {
-  const response = await fetch(`/api/v1/menu/products?limit=${limit}`);
+  const response = await fetch(`/api/v1/menu/products?page=1&limit=${limit}`, {
+    cache: 'no-store',
+  });
   if (!response.ok) {
     throw new Error(`Error al consultar productos: ${response.status} ${response.statusText}`);
   }
@@ -82,7 +84,22 @@ export async function fetchPublicProducts(limit = 50): Promise<Product[]> {
   if (!json || !Array.isArray(json.data) || json.data.length === 0) {
     throw new Error('No se encontraron productos en el servidor');
   }
-  return json.data.map(mapApiProductToProduct);
+
+  const allApiProducts = [...json.data];
+  const totalPages = json.meta?.totalPages ?? 1;
+  for (let page = 2; page <= totalPages; page++) {
+    const nextRes = await fetch(`/api/v1/menu/products?page=${page}&limit=${limit}`, {
+      cache: 'no-store',
+    });
+    if (nextRes.ok) {
+      const nextJson = (await nextRes.json()) as ApiProductListResponse;
+      if (Array.isArray(nextJson?.data)) {
+        allApiProducts.push(...nextJson.data);
+      }
+    }
+  }
+
+  return allApiProducts.map(mapApiProductToProduct);
 }
 
 export async function createProduct(payload: Partial<Product>): Promise<Product> {
@@ -111,7 +128,10 @@ export async function createProduct(payload: Partial<Product>): Promise<Product>
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
-    throw new Error(errorData?.message || `Error al crear producto: ${response.status}`);
+    const msg = Array.isArray(errorData?.message)
+      ? errorData.message.join('. ')
+      : errorData?.message;
+    throw new Error(msg || `Error al crear producto: ${response.status}`);
   }
 
   const json = await response.json();
@@ -144,7 +164,10 @@ export async function updateProduct(id: string, payload: Partial<Product>): Prom
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
-    throw new Error(errorData?.message || `Error al actualizar producto: ${response.status}`);
+    const msg = Array.isArray(errorData?.message)
+      ? errorData.message.join('. ')
+      : errorData?.message;
+    throw new Error(msg || `Error al actualizar producto: ${response.status}`);
   }
 
   const json = await response.json();

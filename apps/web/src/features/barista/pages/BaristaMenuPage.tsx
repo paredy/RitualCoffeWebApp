@@ -41,6 +41,7 @@ export function BaristaMenuPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [priceInput, setPriceInput] = useState<string>('4.00');
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Form temporary state
   const [formData, setFormData] = useState<Partial<Product>>({
@@ -76,6 +77,7 @@ export function BaristaMenuPage() {
     const isCoffeeCat =
       initialCat === 'espresso' || initialCat === 'filtrados' || initialCat === 'en-grano';
     setEditingProduct(null);
+    setFormError(null);
     setPriceInput(initialCat === 'filtrados' ? '3.00' : '2.50');
     setFormData({
       name: '',
@@ -95,6 +97,7 @@ export function BaristaMenuPage() {
   // Open modal to edit
   const handleOpenEdit = (product: Product) => {
     setEditingProduct(product);
+    setFormError(null);
     setPriceInput(product.price !== undefined && product.price !== null ? product.price.toString() : '');
     setFormData({ ...product, image: product.image || '' });
     setIsFormModalOpen(true);
@@ -111,6 +114,7 @@ export function BaristaMenuPage() {
       price: parsedPrice,
     };
 
+    setFormError(null);
     setIsSubmitting(true);
     try {
       if (editingProduct) {
@@ -123,31 +127,13 @@ export function BaristaMenuPage() {
         setProducts((prev) => [created, ...prev]);
       }
       setIsFormModalOpen(false);
-      refetch();
+      await refetch();
     } catch (err) {
-      console.warn('No se pudo guardar en API, guardando en estado local:', err);
-      if (editingProduct) {
-        setProducts((prev) =>
-          prev.map((p) =>
-            p.id === editingProduct.id
-              ? ({ ...p, ...payloadToSave, id: editingProduct.id } as Product)
-              : p
-          )
-        );
-      } else {
-        const newProduct: Product = {
-          ...payloadToSave,
-          id: `prod-${Date.now()}`,
-          name: formData.name || 'Nuevo Producto',
-          category: (formData.category as MenuCategory) || 'filtrados',
-          price: parsedPrice,
-          description: formData.description || '',
-          extractionMethod: formData.extractionMethod || 'Hario V60',
-          isAvailable: formData.isAvailable ?? true,
-        } as Product;
-        setProducts((prev) => [newProduct, ...prev]);
-      }
-      setIsFormModalOpen(false);
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar en el servidor. Verifica tu sesión e inténtalo de nuevo.';
+      setFormError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -515,6 +501,11 @@ export function BaristaMenuPage() {
 
           return (
             <form onSubmit={handleSaveProduct} className="space-y-4 pt-1">
+              {formError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
+                  {formError}
+                </div>
+              )}
               {/* Category Tabs inside Form */}
               <div>
                 <span className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1.5">
