@@ -22,7 +22,7 @@ export function PublicLayout() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-cream text-forest font-sans selection:bg-gold selection:text-forest">
+    <div className="min-h-screen flex flex-col bg-cream text-forest font-sans selection:bg-gold selection:text-forest overflow-x-hidden">
       {/* Top Banner & Header */}
       <header className="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-cream-dark/80 transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -167,7 +167,7 @@ export function PublicLayout() {
       )}
 
       {/* Main Page Content */}
-      <main className="flex-1">
+      <main className="flex-1 w-full min-w-0">
         <Outlet />
       </main>
 

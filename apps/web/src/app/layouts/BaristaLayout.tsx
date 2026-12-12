@@ -23,7 +23,7 @@ export function BaristaLayout() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#051c16] text-cream">
+    <div className="min-h-screen flex flex-col bg-[#051c16] text-cream overflow-x-hidden">
       {/* Barista Header Bar */}
       <header className="sticky top-0 z-40 bg-forest border-b border-forest-light shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -114,7 +114,7 @@ export function BaristaLayout() {
       </header>
 
       {/* Main Barista workspace */}
-      <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 min-w-0 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8">
         <Outlet />
       </main>
     </div>
