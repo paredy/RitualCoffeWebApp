@@ -1,3 +1,5 @@
+import { API_BASE } from '../../../shared/api/config';
+
 export type UserRole = 'admin' | 'barista';
 
 export interface AuthUser {
@@ -11,8 +13,6 @@ interface AuthResponsePayload {
   data: AuthUser;
   csrfToken: string;
 }
-
-const API_BASE = '/api/v1';
 
 let csrfTokenInMemory: string | undefined;
 

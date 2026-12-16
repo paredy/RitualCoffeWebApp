@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { MongooseModule } from '@nestjs/mongoose';
+import { ConfigModule } from '@nestjs/config';
+import { SqlDatabaseModule } from './database/sql/database.js';
+import { databaseEnvFiles } from './database/config-paths.js';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -17,26 +18,10 @@ import { AuthModule } from './auth/auth.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ['apps/api/.env', '.env'],
+      envFilePath: databaseEnvFiles(),
     }),
 
-    MongooseModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const user = config.getOrThrow<string>('MONGO_USER');
-        const password = config.getOrThrow<string>('MONGO_PASSWORD');
-        const host = config.getOrThrow<string>('MONGO_HOST');
-        const port = config.getOrThrow<string>('MONGO_PORT');
-        const database = config.getOrThrow<string>('MONGO_DATABASE');
-
-        const uri =
-          `mongodb://${encodeURIComponent(user)}:` +
-          `${encodeURIComponent(password)}@${host}:${port}/` +
-          `${database}?authSource=${database}`;
-
-        return { uri };
-      },
-    }),
+    SqlDatabaseModule,
 
     CategoriesModule,
 

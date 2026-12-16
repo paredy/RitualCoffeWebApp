@@ -1,268 +1,280 @@
-import { useState, useMemo } from 'react';
-import type { MenuCategory, Product } from '../types/menu';
-import { MONIN_SYRUP_FLAVORS } from '../data/mockMenu';
-import { useMenuProducts } from '../api/menuApi';
-import { ProductCard } from '../components/ProductCard';
-import { ProductDetailDialog } from '../components/ProductDetailDialog';
-import { AdaptiveDialog } from '../../../shared/ui';
+import { useState } from "react";
+import { MONIN_SYRUP_FLAVORS } from "../data/mockMenu";
+import { usePublicMenu } from "../hooks/usePublicMenu";
+import { menuCategories } from "../utils/publicMenuPresentation";
+import { ProductCard } from "../components/ProductCard";
+import { ProductDetailDialog } from "../components/ProductDetailDialog";
+import { AdaptiveDialog } from "../../../shared/ui/AdaptiveDialog";
 import {
   Search,
   SlidersHorizontal,
   Sparkles,
-  GlassWater,
-  Info,
-} from 'lucide-react';
-
-const CATEGORIES: { id: MenuCategory; label: string }[] = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'espresso', label: 'Espresso & Calientes' },
-  { id: 'filtrados', label: 'Métodos Filtrados' },
-  { id: 'frias', label: 'Bebidas Frías & Frozen' },
-  { id: 'cocteles', label: 'Cócteles con Café' },
-  { id: 'pasteleria', label: 'Sal y Dulce' },
-  { id: 'en-grano', label: 'Café en Grano' },
-];
-
-const CATEGORY_ORDER: MenuCategory[] = [
-  'espresso',
-  'filtrados',
-  'frias',
-  'cocteles',
-  'pasteleria',
-  'en-grano',
-];
+  Coffee,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
 
 export function MenuPage() {
-  const { products } = useMenuProducts();
-  const [selectedCategory, setSelectedCategory] = useState<MenuCategory>('todos');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  if (import.meta.env.MODE === 'cpanel-temporary') {
+    return (
+      <div className="py-10 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+        <div className="text-center max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 text-forest border border-gold/40 text-xs font-semibold uppercase tracking-wider mb-3">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Carta Oficial & Especialidad</span>
+          </div>
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-forest">Menú Ritual Coffee Lab</h1>
+          <p className="mt-4 text-sm sm:text-base text-forest/75 leading-relaxed">Descubre los productos disponibles en nuestra carta.</p>
+        </div>
+        <div className="mt-10 rounded-3xl border border-cream-dark bg-cream-light px-6 py-14 text-center">
+          <Coffee className="mx-auto h-10 w-10 text-gold" aria-hidden="true" />
+          <h2 className="mt-4 font-serif text-2xl font-bold text-forest">Nuestra carta digital estará disponible pronto</h2>
+          <p className="mt-2 text-sm text-sage">Mientras tanto, te esperamos en Ritual Coffee Lab.</p>
+        </div>
+      </div>
+    );
+  }
+  return <LiveMenuPage />;
+}
+
+function LiveMenuPage() {
+  const { state, reload } = usePublicMenu();
+  const products = state.status === "ready" ? state.data.products : [];
+  const categories =
+    state.status === "ready"
+      ? menuCategories(state.data.categories, products)
+      : [];
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
+    null,
+  );
   const [isMoninModalOpen, setIsMoninModalOpen] = useState(false);
-
-  // Compute product counts per category
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { todos: products.length };
-    for (const p of products) {
-      counts[p.category] = (counts[p.category] || 0) + 1;
-    }
-    return counts;
-  }, [products]);
-
-  // Filter products
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      // Category filter
-      if (selectedCategory !== 'todos' && product.category !== selectedCategory) {
-        return false;
-      }
-      // Availability filter
-      if (onlyAvailable && !product.isAvailable) {
-        return false;
-      }
-      // Search query filter
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesName = product.name.toLowerCase().includes(query);
-        const matchesOrigin = product.origin?.toLowerCase().includes(query);
-        const matchesNotes = product.tastingNotes?.some((n) =>
-          n.toLowerCase().includes(query)
-        );
-        const matchesDesc = product.description.toLowerCase().includes(query);
-        return matchesName || matchesOrigin || matchesNotes || matchesDesc;
-      }
-      return true;
-    });
-  }, [products, selectedCategory, searchQuery, onlyAvailable]);
-
-  // Group by categories when in "Todos" tab (and no search query is active)
-  const groupedProducts = useMemo(() => {
-    if (selectedCategory !== 'todos' || searchQuery.trim()) {
-      return null;
-    }
-    return CATEGORY_ORDER.map((cat) => {
-      const items = products.filter(
-        (p) => p.category === cat && (!onlyAvailable || p.isAvailable)
-      );
-      return { category: cat, items };
-    }).filter((group) => group.items.length > 0);
-  }, [products, selectedCategory, searchQuery, onlyAvailable]);
+  const activeCategoryId = categories.some(
+    (category) => category.id === selectedCategory,
+  )
+    ? selectedCategory
+    : null;
+  const activeCategory = categories.find(
+    (category) => category.id === activeCategoryId,
+  );
+  const query = searchQuery.trim().toLocaleLowerCase();
+  const filtered = products.filter(
+    (product) =>
+      (!activeCategoryId || product.category.id === activeCategoryId) &&
+      (!query ||
+        [
+          product.name,
+          product.description,
+          product.origin,
+          ...(product.tastingNotes ?? []),
+        ].some((text) => text?.toLocaleLowerCase().includes(query))),
+  );
+  const groups =
+    activeCategoryId || query
+      ? null
+      : categories
+          .map((category) => ({
+            category,
+            items: filtered.filter(
+              (product) => product.category.id === category.id,
+            ),
+          }))
+          .filter((group) => group.items.length > 0);
+  const selectedProduct =
+    products.find((product) => product.id === selectedProductId) ?? null;
+  function reset() {
+    setSelectedCategory(null);
+    setSearchQuery("");
+  }
 
   return (
     <div className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
-      {/* Page Header */}
       <div className="text-center max-w-3xl mx-auto">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 text-forest border border-gold/40 text-xs font-semibold uppercase tracking-wider mb-3">
-          <Sparkles className="w-3.5 h-3.5 text-forest" />
+          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Carta Oficial & Especialidad</span>
         </div>
         <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-forest">
           Menú Ritual Coffee Lab
         </h1>
         <p className="mt-4 text-sm sm:text-base text-forest/75 leading-relaxed">
-          Cafés de especialidad ecuatorianos de Loja y Pichincha, métodos artesanales de extracción, coctelería de autor con café y opciones del día de sal y dulce en Ambato.
+          Descubre los productos disponibles en nuestra carta.
         </p>
       </div>
 
-      {/* Search and Filters Bar */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Search input */}
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-sage" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar espresso, carajillo, V60..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-full bg-cream-light border border-cream-dark focus:border-gold focus:outline-none text-sm text-forest placeholder:text-sage/60 transition-colors shadow-2xs"
+      {state.status === "loading" && (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 py-16 text-forest/75"
+        >
+          <Loader2
+            className="w-6 h-6 animate-spin text-gold"
+            aria-hidden="true"
           />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-sage hover:text-forest cursor-pointer"
-            >
-              ✕
-            </button>
-          )}
+          <p>Cargando nuestro menú...</p>
         </div>
-
-        {/* Right filter controls: Green Monin button + Only Available Toggle */}
-        <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+      )}
+      {state.status === "error" && (
+        <div className="text-center py-12 px-6 rounded-3xl bg-cream-light border border-cream-dark space-y-4">
+          <p role="alert" className="text-forest">
+            {state.message}
+          </p>
           <button
             type="button"
-            onClick={() => setIsMoninModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest hover:bg-forest/90 text-cream border border-forest text-xs font-semibold transition-all cursor-pointer shadow-xs hover:scale-102"
+            onClick={reload}
+            className="px-5 py-2 rounded-full bg-forest text-cream"
           >
-            <Sparkles className="w-3.5 h-3.5 text-gold" />
-            <span>Jarabes Monin (+ $0.75)</span>
+            Reintentar
           </button>
-
-          <label className="flex items-center gap-2 text-xs sm:text-sm text-forest cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={onlyAvailable}
-              onChange={(e) => setOnlyAvailable(e.target.checked)}
-              className="w-4 h-4 accent-gold rounded cursor-pointer"
-            />
-            <span>Solo disponibles</span>
-          </label>
         </div>
-      </div>
+      )}
 
-      {/* Category Pills Slider / Filter */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar scroll-smooth">
-        {CATEGORIES.map((cat) => {
-          const isSelected = selectedCategory === cat.id;
-          const count = categoryCounts[cat.id] ?? 0;
-          return (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200 cursor-pointer flex items-center gap-2 ${
-                isSelected
-                  ? 'bg-forest text-cream font-semibold shadow-sm border border-forest scale-102'
-                  : 'bg-cream-light text-forest/80 border border-cream-dark hover:border-gold/50 hover:bg-cream-dark/50'
-              }`}
-            >
-              <span>{cat.label}</span>
-              <span
-                className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                  isSelected
-                    ? 'bg-gold text-forest font-bold'
-                    : 'bg-cream-dark text-forest/60'
-                }`}
+      {state.status === "ready" && (
+        <>
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <label className="relative w-full md:w-80">
+              <span className="sr-only">Buscar productos</span>
+              <Search
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-sage"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Buscar por nombre, origen o notas..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-full bg-cream-light border border-cream-dark focus:border-gold focus:outline-none text-sm text-forest placeholder:text-sage/60 shadow-2xs"
+              />
+            </label>
+            <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 w-full md:w-auto">
+              <button
+                type="button"
+                onClick={() => setIsMoninModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest text-cream text-xs font-semibold"
               >
-                {count}
-              </span>
+                <Sparkles
+                  className="w-3.5 h-3.5 text-gold"
+                  aria-hidden="true"
+                />
+                Jarabes Monin (+ $0.75)
+              </button>
+              <button
+                type="button"
+                onClick={reload}
+                className="inline-flex items-center gap-1.5 text-xs text-forest underline"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                Actualizar carta
+              </button>
+            </div>
+          </div>
+          <div
+            aria-label="Filtrar por categoría"
+            className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar"
+          >
+            <button
+              type="button"
+              aria-pressed={activeCategoryId === null}
+              onClick={() => setSelectedCategory(null)}
+              className={`px-4 py-2.5 rounded-full text-sm whitespace-nowrap border ${activeCategoryId === null ? "bg-forest text-cream border-forest" : "bg-cream-light text-forest border-cream-dark"}`}
+            >
+              Todos <span className="ml-1 text-xs">({products.length})</span>
             </button>
-          );
-        })}
-      </div>
-
-      {/* Category Contextual Notice for Cocktails and Pastry only */}
-      {selectedCategory === 'cocteles' && (
-        <div className="p-4 rounded-2xl bg-gold/15 border border-gold/40 text-forest text-xs sm:text-sm flex items-start gap-3">
-          <GlassWater className="w-5 h-5 text-gold shrink-0 mt-0.5" />
-          <div>
-            <strong className="font-serif font-bold text-forest block mb-0.5">
-              Coctelería de Autor con Café Ritual
-            </strong>
-            <p className="text-forest/80">
-              Nuestras creaciones combinan extracciones frescas de espresso y Cold Brew con destilados de clase mundial: Licor 43, Whisky Jameson, Ginebra Bombay Sapphire, Ron San Miguel, Vodka Smirnoff y el tradicional aguardiente ecuatoriano PU-RO.
-            </p>
+            {categories.map((category) => (
+              <button
+                type="button"
+                key={category.id}
+                aria-pressed={activeCategoryId === category.id}
+                onClick={() => setSelectedCategory(category.id)}
+                className={`px-4 py-2.5 rounded-full text-sm whitespace-nowrap border ${activeCategoryId === category.id ? "bg-forest text-cream border-forest" : "bg-cream-light text-forest border-cream-dark hover:border-gold/50"}`}
+              >
+                {category.name}{" "}
+                <span className="ml-1 text-xs">
+                  (
+                  {
+                    products.filter(
+                      (product) => product.category.id === category.id,
+                    ).length
+                  }
+                  )
+                </span>
+              </button>
+            ))}
           </div>
-        </div>
-      )}
-
-      {selectedCategory === 'pasteleria' && (
-        <div className="p-4 rounded-2xl bg-cream-light border border-cream-dark text-forest text-xs sm:text-sm flex items-start gap-3">
-          <Info className="w-5 h-5 text-gold shrink-0 mt-0.5" />
-          <div>
-            <strong className="font-serif font-bold text-forest block mb-0.5">
-              Opciones Frescas del Día de Sal y de Dulce
-            </strong>
-            <p className="text-forest/80">
-              Nuestras opciones de repostería y sal son horneadas artesanalmente a diario. Pregunta en barra a tu barista por las opciones disponibles del día.
+          {activeCategory?.description && (
+            <p className="p-4 rounded-2xl bg-cream-light border border-cream-dark text-sm text-forest/85">
+              {activeCategory.description}
             </p>
-          </div>
-        </div>
-      )}
-
-      {/* Product List / Paper Menu Layout */}
-      {filteredProducts.length > 0 ? (
-        groupedProducts ? (
-          // In "Todos": group by categories with line dividers between them, NO category text headers
-          <div className="space-y-6 sm:space-y-8">
-            {groupedProducts.map((group, idx) => (
-              <div key={group.category}>
+          )}
+          <section aria-label="Productos disponibles">
+            {filtered.length > 0 ? (
+              groups ? (
+                <div className="space-y-6 sm:space-y-8">
+                  {groups.map((group, index) => (
+                    <section
+                      key={group.category.id}
+                      aria-label={group.category.name}
+                    >
+                      <h2 className="sr-only">{group.category.name}</h2>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 lg:gap-x-12 gap-y-2 sm:gap-y-3">
+                        {group.items.map((product) => (
+                          <ProductCard
+                            key={product.id}
+                            product={product}
+                            onSelect={(item) => setSelectedProductId(item.id)}
+                          />
+                        ))}
+                      </div>
+                      {index < groups.length - 1 && (
+                        <div className="border-b border-gold/35 mt-6 sm:mt-8" />
+                      )}
+                    </section>
+                  ))}
+                </div>
+              ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 lg:gap-x-12 gap-y-2 sm:gap-y-3">
-                  {group.items.map((product) => (
+                  {filtered.map((product) => (
                     <ProductCard
                       key={product.id}
                       product={product}
-                      onSelect={(p) => setSelectedProduct(p)}
+                      onSelect={(item) => setSelectedProductId(item.id)}
                     />
                   ))}
                 </div>
-                {/* Horizontal line divider separating categories only */}
-                {idx < groupedProducts.length - 1 && (
-                  <div className="border-b border-gold/35 mt-6 sm:mt-8" />
+              )
+            ) : (
+              <div
+                className="text-center py-16 bg-cream-light rounded-3xl border border-cream-dark max-w-lg mx-auto p-8"
+                role="status"
+              >
+                <SlidersHorizontal
+                  className="w-10 h-10 text-sage mx-auto mb-3"
+                  aria-hidden="true"
+                />
+                <h2 className="font-serif text-xl font-bold text-forest">
+                  {products.length === 0
+                    ? "La carta está vacía por el momento"
+                    : "No se encontraron productos"}
+                </h2>
+                <p className="text-sm text-sage mt-2">
+                  {products.length === 0
+                    ? "Vuelve a visitarnos para conocer nuestros productos disponibles."
+                    : "Prueba otra búsqueda o selecciona otra categoría."}
+                </p>
+                {products.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={reset}
+                    className="mt-4 text-sm font-semibold text-forest underline"
+                  >
+                    Restablecer filtros
+                  </button>
                 )}
               </div>
-            ))}
-          </div>
-        ) : (
-          // In a single category or active search: compact list without line separators
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 lg:gap-x-12 gap-y-2 sm:gap-y-3">
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onSelect={(p) => setSelectedProduct(p)}
-              />
-            ))}
-          </div>
-        )
-      ) : (
-        <div className="text-center py-16 bg-cream-light rounded-3xl border border-cream-dark max-w-lg mx-auto p-8">
-          <SlidersHorizontal className="w-10 h-10 text-sage mx-auto mb-3" />
-          <h3 className="font-serif text-xl font-bold text-forest">
-            No se encontraron productos
-          </h3>
-          <p className="text-sm text-sage mt-2">
-            Intenta cambiar el término de búsqueda o seleccionar otra categoría.
-          </p>
-          <button
-            onClick={() => {
-              setSelectedCategory('todos');
-              setSearchQuery('');
-              setOnlyAvailable(false);
-            }}
-            className="mt-4 text-xs font-semibold text-gold hover:underline cursor-pointer"
-          >
-            Restablecer filtros
-          </button>
-        </div>
+            )}
+          </section>
+        </>
       )}
 
       {/* Non-invasive Monin Syrups Dialog */}
@@ -281,7 +293,9 @@ export function MenuPage() {
               Jarabes Gourmet MONIN (+ $0.75)
             </h3>
             <p className="text-xs sm:text-sm text-sage leading-relaxed">
-              Dale un toque exclusivo a tu capuccino, latte, frozen o soda italiana con cualquiera de nuestros 17 sabores disponibles en barra:
+              Información general de barra. Dale un toque exclusivo a tu
+              capuccino, latte, frozen o soda italiana con cualquiera de
+              nuestros 17 sabores disponibles en barra:
             </p>
           </div>
 
@@ -307,11 +321,10 @@ export function MenuPage() {
         </div>
       </AdaptiveDialog>
 
-      {/* Adaptive Modal / BottomSheet Detail for Products */}
       <ProductDetailDialog
         product={selectedProduct}
         isOpen={!!selectedProduct}
-        onClose={() => setSelectedProduct(null)}
+        onClose={() => setSelectedProductId(null)}
       />
     </div>
   );

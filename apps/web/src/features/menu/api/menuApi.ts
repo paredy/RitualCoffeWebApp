@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type { MenuCategory, Product } from '../types/menu';
 import { INITIAL_PRODUCTS } from '../data/mockMenu';
 import { getCsrfToken } from '../../auth/api/authApi';
+import { API_BASE } from '../../../shared/api/config';
 
 function baristaWriteHeaders(includeJsonContentType = true): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -74,7 +75,7 @@ export function mapApiProductToProduct(apiProd: ApiProduct): Product {
 }
 
 export async function fetchPublicProducts(limit = 50): Promise<Product[]> {
-  const response = await fetch(`/api/v1/menu/products?page=1&limit=${limit}`, {
+  const response = await fetch(`${API_BASE}/menu/products?page=1&limit=${limit}`, {
     cache: 'no-store',
   });
   if (!response.ok) {
@@ -88,7 +89,7 @@ export async function fetchPublicProducts(limit = 50): Promise<Product[]> {
   const allApiProducts = [...json.data];
   const totalPages = json.meta?.totalPages ?? 1;
   for (let page = 2; page <= totalPages; page++) {
-    const nextRes = await fetch(`/api/v1/menu/products?page=${page}&limit=${limit}`, {
+    const nextRes = await fetch(`${API_BASE}/menu/products?page=${page}&limit=${limit}`, {
       cache: 'no-store',
     });
     if (nextRes.ok) {
@@ -119,7 +120,7 @@ export async function createProduct(payload: Partial<Product>): Promise<Product>
     imageUrl: payload.image,
   };
 
-  const response = await fetch('/api/v1/barista/products', {
+  const response = await fetch(`${API_BASE}/barista/products`, {
     method: 'POST',
     credentials: 'include',
     headers: baristaWriteHeaders(true),
@@ -155,7 +156,7 @@ export async function updateProduct(id: string, payload: Partial<Product>): Prom
     imageUrl: payload.image,
   };
 
-  const response = await fetch(`/api/v1/barista/products/${encodeURIComponent(id)}`, {
+  const response = await fetch(`${API_BASE}/barista/products/${encodeURIComponent(id)}`, {
     method: 'PUT',
     credentials: 'include',
     headers: baristaWriteHeaders(true),
@@ -175,7 +176,7 @@ export async function updateProduct(id: string, payload: Partial<Product>): Prom
 }
 
 export async function toggleProductAvailability(id: string): Promise<Product> {
-  const response = await fetch(`/api/v1/barista/products/${encodeURIComponent(id)}/toggle-availability`, {
+  const response = await fetch(`${API_BASE}/barista/products/${encodeURIComponent(id)}/toggle-availability`, {
     method: 'PATCH',
     credentials: 'include',
     headers: baristaWriteHeaders(false),
@@ -190,7 +191,7 @@ export async function toggleProductAvailability(id: string): Promise<Product> {
 }
 
 export async function deleteProduct(id: string): Promise<boolean> {
-  const response = await fetch(`/api/v1/barista/products/${encodeURIComponent(id)}`, {
+  const response = await fetch(`${API_BASE}/barista/products/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     credentials: 'include',
     headers: baristaWriteHeaders(false),

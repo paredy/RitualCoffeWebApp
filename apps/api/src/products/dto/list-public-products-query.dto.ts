@@ -7,7 +7,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { CODE_PATTERN } from '../../common/schema-validation.js';
+import { CODE_PATTERN } from '../../common/code-pattern.js';
 
 // Do not coerce arrays, empty strings, scientific notation or arbitrary objects to numbers.
 function integerQuery(value: unknown): unknown {

@@ -16,6 +16,22 @@ import { User } from '../src/users/schemas/user.schema.js';
 import { Session } from '../src/auth/schemas/session.schema.js';
 import { CoffeeType } from '../src/coffee-types/schemas/coffee-type.schema.js';
 import { testMongoUri } from './mongo-test-connection.js';
+import type { CreateCoffeeTypeDto } from '../src/coffee-types/dto/create-coffee-type.dto.js';
+import type { CoffeeTypeResponseDto } from '../src/coffee-types/dto/coffee-type-response.dto.js';
+
+interface FrontendCoffeeClient {
+  listCoffeeTypes(signal: AbortSignal): Promise<CoffeeTypeResponseDto[]>;
+  createCoffeeType(input: CreateCoffeeTypeDto): Promise<CoffeeTypeResponseDto>;
+  updateCoffeeType(
+    id: string,
+    input: CreateCoffeeTypeDto,
+  ): Promise<CoffeeTypeResponseDto>;
+  publishCoffeeType(
+    id: string,
+    published: boolean,
+  ): Promise<CoffeeTypeResponseDto>;
+  deleteCoffeeType(id: string): Promise<void>;
+}
 
 describe('Coffee Types: consulta pública y escrituras protegidas', () => {
   let app: NestFastifyApplication | undefined;
@@ -168,6 +184,196 @@ describe('Coffee Types: consulta pública y escrituras protegidas', () => {
       if (app) await app.close();
       if (connection) await connection.close();
     }
+  });
+
+  it.each(['admin', 'barista'])(
+    'el cliente frontend completa el CRUD con la sesión de %s',
+    async (account) => {
+      // Load the real browser client at runtime without making the API's TypeScript
+      // project compile frontend sources with its NodeNext configuration.
+      const [frontendAuth, frontendCoffee] = await Promise.all([
+        vi.importActual<{ getCsrfToken: () => string | undefined }>(
+          '../../web/src/features/auth/api/authApi',
+        ),
+        vi.importActual<FrontendCoffeeClient>(
+          '../../web/src/features/coffee-types/api/coffeeTypesAdminApi',
+        ),
+      ]);
+      const auth = credentials.get(account)!;
+      const csrf = vi
+        .spyOn(frontendAuth, 'getCsrfToken')
+        .mockReturnValue(auth.csrf);
+      const realFetch = globalThis.fetch;
+      let sends = 0;
+      const transport = vi.fn(
+        async (
+          url: string | URL | Request,
+          options?: RequestInit,
+        ): Promise<Response> => {
+          sends++;
+          expect(options?.credentials).toBe('include');
+          const requestHeaders = Object.fromEntries(
+            new Headers(options?.headers).entries(),
+          );
+          const response = await app!.inject({
+            method: options?.method as
+              'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+            url:
+              typeof url === 'string'
+                ? url
+                : url instanceof URL
+                  ? url.href
+                  : url.url,
+            headers: { ...requestHeaders, origin, cookie: auth.cookie },
+            ...(typeof options?.body === 'string'
+              ? { payload: options.body }
+              : {}),
+          });
+          return new Response(response.body, {
+            status: response.statusCode,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        },
+      );
+      globalThis.fetch = transport as typeof fetch;
+      try {
+        const payload = {
+          ...body(),
+          classification: 'variety' as const,
+          scientificName: null,
+          origin: null,
+          imageUrl: null,
+          flavorNotes: [],
+          isPublished: false,
+          sortOrder: 0,
+        };
+        const created = await frontendCoffee.createCoffeeType(payload);
+        const signal = new AbortController().signal;
+        expect(
+          (await frontendCoffee.listCoffeeTypes(signal)).some(
+            (item) => item.id === created.id && !item.isPublished,
+          ),
+        ).toBe(true);
+        expect((await types.findById(created.id).lean())?.isPublished).toBe(
+          false,
+        );
+        await expect(frontendCoffee.createCoffeeType(payload)).rejects.toThrow(
+          'Ya existe',
+        );
+        const updated = await frontendCoffee.updateCoffeeType(created.id, {
+          ...payload,
+          name: 'Actualizado desde el panel',
+        });
+        expect(updated.name).toBe('Actualizado desde el panel');
+        expect(
+          (await frontendCoffee.publishCoffeeType(created.id, true))
+            .isPublished,
+        ).toBe(true);
+        expect(await publicIds()).toContain(created.id);
+        expect(
+          (await frontendCoffee.publishCoffeeType(created.id, false))
+            .isPublished,
+        ).toBe(false);
+        expect(await publicIds()).not.toContain(created.id);
+        expect(
+          (await frontendCoffee.listCoffeeTypes(signal)).some(
+            (item) => item.id === created.id,
+          ),
+        ).toBe(true);
+        csrf.mockReturnValue(undefined);
+        const before = sends;
+        await expect(
+          frontendCoffee.deleteCoffeeType(created.id),
+        ).rejects.toThrow('sesión');
+        expect(sends).toBe(before);
+        expect(await types.findById(created.id).lean()).not.toBeNull();
+        csrf.mockReturnValue('a'.repeat(43));
+        await expect(
+          frontendCoffee.deleteCoffeeType(created.id),
+        ).rejects.toThrow('CSRF');
+        expect(await types.findById(created.id).lean()).not.toBeNull();
+        csrf.mockReturnValue(auth.csrf);
+        await frontendCoffee.deleteCoffeeType(created.id);
+        expect(await types.findById(created.id).lean()).toBeNull();
+        expect(
+          (await frontendCoffee.listCoffeeTypes(signal)).some(
+            (item) => item.id === created.id,
+          ),
+        ).toBe(false);
+      } finally {
+        globalThis.fetch = realFetch;
+        csrf.mockRestore();
+      }
+    },
+  );
+
+  it.each(['admin', 'barista'])(
+    'GET privado devuelve publicados y borradores para %s sin exigir CSRF',
+    async (account) => {
+      const draft = await seed();
+      const published = await seed({ isPublished: true });
+      const response = await app!.inject({
+        method: 'GET',
+        url: privateUrl,
+        headers: { cookie: credentials.get(account)!.cookie },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      const data = response.json().data as Array<{
+        id: string;
+        isPublished: boolean;
+      }>;
+      expect(
+        data.find((item) => item.id === draft._id.toHexString()),
+      ).toMatchObject({ isPublished: false });
+      expect(
+        data.find((item) => item.id === published._id.toHexString()),
+      ).toMatchObject({ isPublished: true });
+      expect(await publicIds()).not.toContain(draft._id.toHexString());
+      expect(await publicIds()).toContain(published._id.toHexString());
+      expect(Object.keys(data[0]).sort()).toEqual(
+        [
+          'id',
+          'name',
+          'slug',
+          'classification',
+          'description',
+          'scientificName',
+          'origin',
+          'flavorNotes',
+          'imageUrl',
+          'isPublished',
+          'sortOrder',
+        ].sort(),
+      );
+    },
+  );
+
+  it.each(['missing', 'wrong', 'revoked', 'inactive', 'expired'])(
+    'GET privado rechaza sesión %s',
+    async (account) => {
+      const cookie =
+        account === 'missing'
+          ? undefined
+          : account === 'wrong'
+            ? `${settings.cookieName}=${'a'.repeat(43)}`
+            : credentials.get(account)!.cookie;
+      const response = await app!.inject({
+        method: 'GET',
+        url: privateUrl,
+        headers: cookie ? { cookie } : {},
+      });
+      expect(response.statusCode).toBe(401);
+    },
+  );
+
+  it('GET privado rechaza parámetros desconocidos', async () => {
+    const response = await app!.inject({
+      method: 'GET',
+      url: `${privateUrl}?includeSecrets=true`,
+      headers: { cookie: credentials.get('barista')!.cookie },
+    });
+    expect(response.statusCode).toBe(400);
   });
 
   it.each(['admin', 'barista'])(

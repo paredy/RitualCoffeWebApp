@@ -4,11 +4,13 @@ node_modules/
 # Compilaciones
 dist/
 coverage/
+artifacts/
 *.tsbuildinfo
 
 # Variables privadas
 .env
 .env.*
+infrastructure/mariadb.env
 !.env.example
 
 # Logs

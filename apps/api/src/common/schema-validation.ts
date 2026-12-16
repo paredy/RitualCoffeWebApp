@@ -1,6 +1,7 @@
 import { SchemaTypes, Types, type Schema } from 'mongoose';
 
-export const CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+import { CODE_PATTERN } from './code-pattern.js';
+export { CODE_PATTERN } from './code-pattern.js';
 export const normalizedCode = {
   type: String,
   required: true,
