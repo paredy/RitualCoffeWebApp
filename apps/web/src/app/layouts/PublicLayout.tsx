@@ -7,6 +7,7 @@ import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const isTemporaryBuild = import.meta.env.MODE === 'cpanel-temporary';
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -206,7 +207,7 @@ export function PublicLayout() {
                 <li><Link to="/talleres" className="hover:text-gold transition-colors">Talleres & Catas</Link></li>
                 <li><Link to="/menu" className="hover:text-gold transition-colors">Menú de Temporada</Link></li>
                 <li><Link to="/visitanos" className="hover:text-gold transition-colors">Horarios y Ubicación</Link></li>
-                <li><Link to="/login" className="hover:text-gold transition-colors">Iniciar Sesión</Link></li>
+                {!isTemporaryBuild && (<li><Link to="/login" className="hover:text-gold transition-colors">Iniciar Sesión</Link></li>)}
               </ul>
             </div>
 
@@ -249,7 +250,7 @@ export function PublicLayout() {
           <div className="border-t border-forest-light mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-cream/50 gap-4">
             <p>© {new Date().getFullYear()} Ritual Coffee Lab. Todos los derechos reservados.</p>
             <div className="flex gap-4">
-              <Link to="/barista" className="hover:text-gold transition-colors">Portal Baristas</Link>
+              {!isTemporaryBuild && (<Link to="/barista" className="hover:text-gold transition-colors">Portal Baristas</Link>)}
               <span>·</span>
               <span className="text-gold/70">Diseño fiel a Figma</span>
             </div>

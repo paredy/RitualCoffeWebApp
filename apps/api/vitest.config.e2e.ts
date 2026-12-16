@@ -8,6 +8,6 @@ export default defineConfig({
     fileParallelism: false,
     globals: true,
     root: './',
-    include: ['**/*.e2e-spec.ts'],
+    include: ['test/**/*.e2e-spec.ts'],
   },
 });

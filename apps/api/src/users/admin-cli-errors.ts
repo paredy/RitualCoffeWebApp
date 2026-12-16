@@ -22,7 +22,7 @@ export function adminCliErrorMessages(error: unknown): string[] {
     error &&
     typeof error === 'object' &&
     'code' in error &&
-    error.code === 11000
+    (error.code === 11000 || ('errno' in error && error.errno === 1062))
   ) {
     return [
       'Ya existe una cuenta con ese username o email; no se modificó ninguna cuenta.',
@@ -30,6 +30,6 @@ export function adminCliErrorMessages(error: unknown): string[] {
   }
   // Never dump driver messages: they may include connection strings or document contents.
   return [
-    'Revisa que MongoDB esté encendido y la configuración local sea correcta.',
+    'Revisa que MariaDB esté encendido, las tablas preparadas y la configuración DB_* sea correcta.',
   ];
 }

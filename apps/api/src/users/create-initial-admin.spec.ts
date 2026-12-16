@@ -67,7 +67,7 @@ describe('Validación y mensajes del administrador local', () => {
     expect(
       adminCliErrorMessages(new Error('mongodb://user:secret@host/db')),
     ).toEqual([
-      'Revisa que MongoDB esté encendido y la configuración local sea correcta.',
+      'Revisa que MariaDB esté encendido, las tablas preparadas y la configuración DB_* sea correcta.',
     ]);
     expect(adminCliErrorMessages(new ConflictException('private'))).toEqual([
       'Ya existe un administrador; no se modificó ninguna cuenta.',

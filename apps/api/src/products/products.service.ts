@@ -1,280 +1,259 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Types, type Model, type PipelineStage } from 'mongoose';
-import { Category } from '../categories/schemas/category.schema.js';
-import { Product } from './schemas/product.schema.js';
+import {
+  SqlDatabase,
+  decimalText,
+  duplicateSql,
+  insertRow,
+  jsonArray,
+  newId,
+  validId,
+  type SqlExecutor,
+} from '../database/sql/database.js';
 import type { ListPublicProductsQueryDto } from './dto/list-public-products-query.dto.js';
 import type { CreateProductDto } from './dto/create-product.dto.js';
 import type { UpdateProductDto } from './dto/update-product.dto.js';
-import {
-  toPublicProduct,
-  type PublicProductListResponseDto,
-  type PublicProductRecord,
-  type PublicProductResponseDto,
+import type {
+  PublicProductListResponseDto,
+  PublicProductResponseDto,
 } from './dto/public-product-response.dto.js';
 
-// Project explicitly; the response mapper is a second allowlist of public fields.
-const publicProjection = {
-  _id: 1,
-  name: 1,
-  slug: 1,
-  description: 1,
-  category: 1,
-  pricingType: 1,
-  price: 1,
-  variants: 1,
-  extras: 1,
-  imageUrl: 1,
-  isAvailable: 1,
-  origin: 1,
-  roastLevel: 1,
-  tastingNotes: 1,
-  extractionMethod: 1,
-  temperature: 1,
-  allergens: 1,
-  isSpecialty: 1,
-};
-interface ProductPage {
-  data: PublicProductRecord[];
-  total: Array<{ count: number }>;
+interface ProductRow {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  categoryId: string;
+  pricingType: 'fixed' | 'variant';
+  price: string | null;
+  imageUrl: string | null;
+  origin: string | null;
+  roastLevel: string | null;
+  tastingNotes: unknown;
+  extractionMethod: string | null;
+  temperature: string | null;
+  allergens: unknown;
+  isSpecialty: number;
+  isAvailable: number;
+  categoryName: string;
+  categorySlug: string;
 }
+type Option = {
+  code: string;
+  name: string;
+  price: string;
+  isAvailable: number;
+  sortOrder?: bigint;
+  maxQuantity?: bigint;
+};
+const join = 'FROM products p JOIN categories c ON c.id=p.categoryId';
+const select = 'SELECT p.*,c.name AS categoryName,c.slug AS categorySlug';
+const publicWhere =
+  "p.isVisible=1 AND p.isAvailable=1 AND p.isArchived=0 AND c.isActive=1 AND (p.pricingType='fixed' OR EXISTS(SELECT 1 FROM product_variants v WHERE v.productId=p.id AND v.isAvailable=1))";
+const filterId = (id: string) => (validId(id) ? 'id' : 'slug');
 
 @Injectable()
 export class ProductsService {
-  constructor(
-    @InjectModel(Product.name) private readonly products: Model<Product>,
-    @InjectModel(Category.name) private readonly categories: Model<Category>,
-  ) {}
-
-  // Both endpoints share exactly the same publication rules, including the category lookup.
-  private publicStages(category?: string, slug?: string): PipelineStage[] {
-    return [
-      {
-        $match: {
-          isVisible: true,
-          isArchived: false,
-          isAvailable: true,
-          ...(slug === undefined ? {} : { slug }),
-          $or: [
-            { pricingType: 'fixed' },
-            {
-              pricingType: 'variant',
-              variants: { $elemMatch: { isAvailable: true } },
-            },
-          ],
-        },
+  constructor(@Inject(SqlDatabase) private readonly db: SqlDatabase) {}
+  private async view(
+    row: ProductRow,
+    db: SqlExecutor = this.db,
+  ): Promise<PublicProductResponseDto> {
+    const variants = await db.query<Option>(
+      'SELECT code,name,price,isAvailable FROM product_variants WHERE productId=? AND isAvailable=1 ORDER BY sortOrder,code',
+      [row.id],
+    );
+    const extras = await db.query<Option>(
+      'SELECT code,name,price,isAvailable,maxQuantity FROM product_extras WHERE productId=? AND isAvailable=1 ORDER BY position,code',
+      [row.id],
+    );
+    return {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      category: {
+        id: row.categoryId,
+        name: row.categoryName,
+        slug: row.categorySlug,
       },
-      {
-        $lookup: {
-          from: this.categories.collection.name,
-          localField: 'categoryId',
-          foreignField: '_id',
-          as: 'category',
-          pipeline: [
-            {
-              $match: {
-                isActive: true,
-                ...(category === undefined ? {} : { slug: category }),
-              },
-            },
-            { $project: { _id: 1, name: 1, slug: 1 } },
-          ],
-        },
-      },
-      { $unwind: '$category' },
-    ];
+      pricingType: row.pricingType,
+      price: row.price === null ? null : decimalText(row.price),
+      currency: 'USD',
+      imageUrl: row.imageUrl,
+      isAvailable: Boolean(row.isAvailable),
+      origin: row.origin,
+      roastLevel: row.roastLevel,
+      tastingNotes: jsonArray(row.tastingNotes),
+      extractionMethod: row.extractionMethod,
+      temperature: row.temperature,
+      allergens: jsonArray(row.allergens),
+      isSpecialty: Boolean(row.isSpecialty),
+      variants: variants.map((v) => ({
+        code: v.code,
+        name: v.name,
+        price: decimalText(v.price),
+        isAvailable: true,
+      })),
+      extras: extras.map((e) => ({
+        code: e.code,
+        name: e.name,
+        price: decimalText(e.price),
+        isAvailable: true,
+        maxQuantity: Number(e.maxQuantity),
+      })),
+    };
   }
-
   async listPublic(
     query: ListPublicProductsQueryDto,
   ): Promise<PublicProductListResponseDto> {
     const { page, limit, category } = query;
-    const skip = (page - 1) * limit;
-    if (!Number.isSafeInteger(skip))
+    const offset = (page - 1) * limit;
+    if (!Number.isSafeInteger(offset))
       throw new BadRequestException('La página solicitada está fuera de rango');
-    // Count and pagination use the same filtered input, excluding all non-public products.
-    const [result] = await this.products
-      .aggregate<ProductPage>([
-        ...this.publicStages(category),
-        {
-          $facet: {
-            data: [
-              { $sort: { sortOrder: 1, _id: 1 } },
-              { $skip: skip },
-              { $limit: limit },
-              { $project: publicProjection },
-            ],
-            total: [{ $count: 'count' }],
-          },
-        },
-      ])
-      .exec();
-    const total = result?.total[0]?.count ?? 0;
-    return {
-      data: (result?.data ?? []).map(toPublicProduct),
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    };
-  }
-
-  async findPublicBySlug(
-    slug: string,
-  ): Promise<{ data: PublicProductResponseDto }> {
-    const [product] = await this.products
-      .aggregate<PublicProductRecord>([
-        ...this.publicStages(undefined, slug),
-        { $limit: 1 },
-        { $project: publicProjection },
-      ])
-      .exec();
-    if (!product) throw new NotFoundException('Producto no encontrado');
-    return { data: toPublicProduct(product) };
-  }
-
-  // Administrative writes must return the saved product even when it is not public.
-  // Keep the response field allowlist without applying publication filters.
-  private async findForWriteResponse(
-    id: Types.ObjectId,
-  ): Promise<{ data: PublicProductResponseDto }> {
-    const [product] = await this.products
-      .aggregate<PublicProductRecord>([
-        { $match: { _id: id } },
-        {
-          $lookup: {
-            from: this.categories.collection.name,
-            localField: 'categoryId',
-            foreignField: '_id',
-            as: 'category',
-            pipeline: [{ $project: { _id: 1, name: 1, slug: 1 } }],
-          },
-        },
-        { $unwind: '$category' },
-        { $project: publicProjection },
-      ])
-      .exec();
-    if (!product) throw new NotFoundException('Producto no encontrado');
-    return { data: toPublicProduct(product) };
-  }
-
-  async create(dto: CreateProductDto): Promise<{ data: PublicProductResponseDto }> {
-    let categoryDoc = null;
-    if (Types.ObjectId.isValid(dto.category)) {
-      categoryDoc = await this.categories.findById(dto.category).exec();
-    }
-    if (!categoryDoc) {
-      categoryDoc = await this.categories.findOne({ slug: dto.category }).exec();
-    }
-    if (!categoryDoc) {
-      throw new BadRequestException(`Categoría no válida: ${dto.category}`);
-    }
-
-    const baseSlug = dto.name
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'producto';
-
-    let uniqueSlug = baseSlug;
-    let counter = 1;
-    while (await this.products.exists({ slug: uniqueSlug })) {
-      uniqueSlug = `${baseSlug}-${counter++}`;
-    }
-
-    const highestSort = await this.products
-      .findOne()
-      .sort({ sortOrder: -1 })
-      .select({ sortOrder: 1 })
-      .lean()
-      .exec();
-    const sortOrder = (highestSort?.sortOrder ?? 0) + 1;
-
-    const created = await this.products.create({
-      name: dto.name.trim(),
-      slug: uniqueSlug,
-      description: dto.description?.trim() ?? '',
-      categoryId: categoryDoc._id,
-      pricingType: 'fixed',
-      price: Types.Decimal128.fromString(Number(dto.price).toFixed(2)),
-      variants: [],
-      extras: [],
-      imageUrl: dto.imageUrl?.trim() || null,
-      origin: dto.origin?.trim() || null,
-      roastLevel: dto.roastLevel?.trim() || null,
-      tastingNotes: dto.tastingNotes ?? [],
-      extractionMethod: dto.extractionMethod?.trim() || null,
-      temperature: dto.temperature?.trim() || null,
-      allergens: dto.allergens ?? [],
-      isSpecialty: dto.isSpecialty ?? false,
-      isAvailable: dto.isAvailable ?? true,
-      isVisible: true,
-      isArchived: false,
-      sortOrder,
+    return this.db.transaction(async (db) => {
+      const where = publicWhere + (category ? ' AND c.slug=?' : '');
+      const params = category ? [category] : [];
+      const [count] = await db.query<{ total: bigint }>(
+        `SELECT COUNT(*) AS total ${join} WHERE ${where}`,
+        params,
+      );
+      const rows = await db.query<ProductRow>(
+        `${select} ${join} WHERE ${where} ORDER BY p.sortOrder,p.id LIMIT ? OFFSET ?`,
+        [...params, limit, offset],
+      );
+      const total = Number(count.total);
+      return {
+        data: await Promise.all(rows.map((row) => this.view(row, db))),
+        meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      };
     });
-
-    return this.findForWriteResponse(created._id);
   }
-
-  async update(id: string, dto: UpdateProductDto): Promise<{ data: PublicProductResponseDto }> {
-    const filter = Types.ObjectId.isValid(id) ? { _id: id } : { slug: id };
-    const product = await this.products.findOne(filter).exec();
-    if (!product) {
-      throw new NotFoundException('Producto no encontrado');
-    }
-
-    if (dto.category) {
-      let categoryDoc = null;
-      if (Types.ObjectId.isValid(dto.category)) {
-        categoryDoc = await this.categories.findById(dto.category).exec();
-      }
-      if (!categoryDoc) {
-        categoryDoc = await this.categories.findOne({ slug: dto.category }).exec();
-      }
-      if (categoryDoc) {
-        product.categoryId = categoryDoc._id as Types.ObjectId;
-      }
-    }
-
-    if (dto.name !== undefined) product.name = dto.name.trim();
-    if (dto.description !== undefined) product.description = dto.description.trim();
-    if (dto.price !== undefined) {
-      product.price = Types.Decimal128.fromString(Number(dto.price).toFixed(2));
-    }
-    if (dto.imageUrl !== undefined) product.imageUrl = dto.imageUrl ? dto.imageUrl.trim() : null;
-    if (dto.origin !== undefined) product.origin = dto.origin ? dto.origin.trim() : null;
-    if (dto.roastLevel !== undefined) product.roastLevel = dto.roastLevel ? dto.roastLevel.trim() : null;
-    if (dto.tastingNotes !== undefined) product.tastingNotes = dto.tastingNotes;
-    if (dto.extractionMethod !== undefined) product.extractionMethod = dto.extractionMethod ? dto.extractionMethod.trim() : null;
-    if (dto.temperature !== undefined) product.temperature = dto.temperature ? dto.temperature.trim() : null;
-    if (dto.allergens !== undefined) product.allergens = dto.allergens;
-    if (dto.isSpecialty !== undefined) product.isSpecialty = dto.isSpecialty;
-    if (dto.isAvailable !== undefined) product.isAvailable = dto.isAvailable;
-
-    await product.save();
-    return this.findForWriteResponse(product._id);
+  async findPublicBySlug(slug: string) {
+    const [row] = await this.db.query<ProductRow>(
+      `${select} ${join} WHERE ${publicWhere} AND p.slug=?`,
+      [slug],
+    );
+    if (!row) throw new NotFoundException('Producto no encontrado');
+    return { data: await this.view(row) };
   }
-
-  async toggleAvailability(id: string): Promise<{ data: PublicProductResponseDto }> {
-    const filter = Types.ObjectId.isValid(id) ? { _id: id } : { slug: id };
-    const product = await this.products.findOne(filter).exec();
-    if (!product) {
-      throw new NotFoundException('Producto no encontrado');
-    }
-    product.isAvailable = !product.isAvailable;
-    await product.save();
-    return this.findForWriteResponse(product._id);
+  private async writeView(id: string) {
+    const [row] = await this.db.query<ProductRow>(
+      `${select} ${join} WHERE p.id=?`,
+      [id],
+    );
+    if (!row) throw new NotFoundException('Producto no encontrado');
+    return { data: await this.view(row) };
   }
-
-  async delete(id: string): Promise<{ success: boolean }> {
-    const filter = Types.ObjectId.isValid(id) ? { _id: id } : { slug: id };
-    const result = await this.products.deleteOne(filter).exec();
-    if (result.deletedCount === 0) {
-      throw new NotFoundException('Producto no encontrado');
+  private async category(value: string, db: SqlExecutor = this.db) {
+    const [row] = await db.query<{ id: string }>(
+      'SELECT id FROM categories WHERE id=? OR slug=? ORDER BY id=? DESC LIMIT 1',
+      [value, value, value],
+    );
+    if (!row) throw new BadRequestException(`Categoría no válida: ${value}`);
+    return row.id;
+  }
+  private fields(
+    dto: UpdateProductDto | CreateProductDto,
+  ): Record<string, unknown> {
+    const row: Record<string, unknown> = {};
+    for (const field of [
+      'name',
+      'description',
+      'imageUrl',
+      'origin',
+      'roastLevel',
+      'extractionMethod',
+      'temperature',
+    ] as const) {
+      if (dto[field] !== undefined)
+        row[field] =
+          dto[field]?.trim() || (field === 'description' ? '' : null);
     }
+    if (dto.price !== undefined) row.price = decimalText(dto.price.toFixed(2));
+    for (const field of ['tastingNotes', 'allergens'] as const)
+      if (dto[field] !== undefined) row[field] = JSON.stringify(dto[field]);
+    for (const field of ['isSpecialty', 'isAvailable'] as const)
+      if (dto[field] !== undefined) row[field] = dto[field];
+    return row;
+  }
+  async create(dto: CreateProductDto) {
+    const categoryId = await this.category(dto.category);
+    const base =
+      dto.name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'producto';
+    const id = newId();
+    const [order] = await this.db.query<{ value: bigint | null }>(
+      'SELECT MAX(sortOrder) AS value FROM products',
+    );
+    for (let suffix = 0; suffix < 10000; suffix++) {
+      try {
+        await insertRow(this.db, 'products', {
+          id,
+          name: dto.name.trim(),
+          slug: suffix ? `${base}-${suffix}` : base,
+          description: '',
+          categoryId,
+          pricingType: 'fixed',
+          price: decimalText(dto.price.toFixed(2)),
+          isVisible: true,
+          sortOrder: Number(order.value ?? 0) + 1,
+          ...this.fields(dto),
+        });
+        return this.writeView(id);
+      } catch (error) {
+        if (!duplicateSql(error)) throw error;
+      }
+    }
+    throw new BadRequestException('No se pudo asignar un slug único');
+  }
+  async update(id: string, dto: UpdateProductDto) {
+    const key = filterId(id);
+    const [existing] = await this.db.query<{ id: string }>(
+      `SELECT id FROM products WHERE ${key}=?`,
+      [id],
+    );
+    if (!existing) throw new NotFoundException('Producto no encontrado');
+    const fields = this.fields(dto);
+    if (dto.category) fields.categoryId = await this.category(dto.category);
+    if (Object.keys(fields).length)
+      await this.db.execute(
+        `UPDATE products SET ${Object.keys(fields)
+          .map((field) => `${field}=?`)
+          .join(',')} WHERE id=?`,
+        [...Object.values(fields), existing.id],
+      );
+    return this.writeView(existing.id);
+  }
+  async toggleAvailability(id: string) {
+    const key = filterId(id);
+    const [row] = await this.db.query<{ id: string }>(
+      `SELECT id FROM products WHERE ${key}=?`,
+      [id],
+    );
+    if (!row) throw new NotFoundException('Producto no encontrado');
+    await this.db.execute(
+      'UPDATE products SET isAvailable=NOT isAvailable WHERE id=?',
+      [row.id],
+    );
+    return this.writeView(row.id);
+  }
+  async delete(id: string) {
+    const result = await this.db.execute(
+      `DELETE FROM products WHERE ${filterId(id)}=?`,
+      [id],
+    );
+    if (!result.affectedRows)
+      throw new NotFoundException('Producto no encontrado');
     return { success: true };
   }
 }

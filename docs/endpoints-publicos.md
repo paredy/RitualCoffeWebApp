@@ -1,8 +1,44 @@
 # API pública del menú
 
 La API permite consultar el menú sin iniciar sesión. Estos endpoints no crean pedidos ni
-permiten modificar el catálogo. La publicación en internet y la conexión del frontend son
-fases posteriores; en desarrollo el backend escucha en `http://localhost:3000`.
+permiten modificar el catálogo. El menú público del frontend ya consulta categorías y
+productos de estos endpoints; en desarrollo el backend escucha en `http://localhost:3000`.
+
+## Integración del menú público en el frontend
+
+La ruta `/menu` carga categorías y productos mediante `GET /api/v1/menu/categories` y
+`GET /api/v1/menu/products`. No requiere sesión ni token CSRF y omite las cookies en estas
+consultas. La portada utiliza los mismos datos para sus tres destacados.
+
+Los nombres y el orden de las categorías vienen del servidor, no de una lista de slugs
+fijos. Las categorías activas sin productos siguen disponibles como filtros con contador
+cero. Una categoría nueva aparece sin recompilar ni cambiar el código del frontend.
+El filtro Todos utiliza un estado propio: una categoría cuyo slug sea `todos` no se confunde
+con él. Si una categoría nueva aparece en productos antes que en el GET de categorías por
+una edición concurrente, se conserva la categoría real incluida en el producto para no ocultarlo.
+
+El cliente solicita páginas de 50 productos hasta completar la paginación del primer GET,
+conserva su orden y evita duplicar ids entre páginas. Si falla alguna página, muestra un
+error con reintento; no publica silenciosamente un catálogo parcial. No es una instantánea
+transaccional: cambios concurrentes siguen pudiendo alterar los resultados entre páginas.
+
+La carga, el error de consulta, la carta vacía y la búsqueda sin resultados tienen estados
+distintos. El menú público y los destacados de portada no usan productos de ejemplo como
+respaldo. El botón Actualizar carta vuelve a consultar el backend; salir de la página cancela
+las solicitudes pendientes. Los cambios administrativos se ven al recargar/actualizar la carta,
+sin actualización en tiempo real por WebSocket.
+
+Las tarjetas y fichas muestran datos de la API, incluyendo imagen, descripción, origen,
+tostado, método, temperatura, notas, alérgenos, variantes y extras cuando existen. Las imágenes
+ausentes o fallidas tienen una alternativa visual. Los importes de presentación se mantienen
+como cadenas decimales; un producto por variantes muestra Desde seguido del precio mínimo
+disponible, y la ficha muestra los precios de cada opción. No se sustituye un precio null por
+un precio cero. Las fichas son informativas, sin selección ni compra de variantes/extras.
+
+La información general de Jarabes Monin conserva su contenido estático; no representa un
+catálogo administrado desde MongoDB ni una relación de productos. Las pantallas privadas
+de productos y caja conservan su integración anterior; esta fase no añade un GET privado
+de productos ni gestión cuantitativa de stock.
 
 ## Rutas
 

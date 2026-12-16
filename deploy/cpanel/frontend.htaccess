@@ -1,0 +1,12 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+
+RewriteEngine On
+RewriteBase /app/
+# Leave API requests to the child directory managed by cPanel/Passenger.
+RewriteRule ^api(?:/|$) - [L]
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+# React Router: direct visits and refreshes under /app/.
+RewriteRule ^ index.html [L]
