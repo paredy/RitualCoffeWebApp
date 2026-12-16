@@ -2,9 +2,42 @@
 
 Aplicación web progresiva (**PWA**) para una cafetería. Incluye un sitio público donde los clientes consultan información y menú, y un área para baristas desde la que, cuando estén implementadas esas funcionalidades, podrán administrar productos y registrar/gestionar las órdenes del día.
 
-> **Estado actual:** repositorio base en desarrollo. Están configurados React + Vite + TypeScript + Tailwind CSS + React Router; NestJS + Fastify + Mongoose; MongoDB local con Docker Compose. Las rutas del barista son **pantallas provisionales sin autenticación**: no usar este estado en producción. No están implementados todavía el CRUD real del menú, el login ni la gestión real de órdenes. La instalación como PWA también está pendiente de configurar y verificar.
+> **Persistencia actual: MariaDB 11.4.** El backend usa NestJS/Fastify y el conector oficial `mariadb`; el frontend conserva React/Vite y sus contratos de API. Seguir la [guía de migración](docs/migracion-mariadb.md) para configurar DB_*, preparar las tablas y transferir los datos anteriores. Los esquemas MongoDB restantes solo se usan para validar la transferencia inicial. No usar la base de la página existente (`ritualco_2025`).
+
+Consulta la [documentación completa de endpoints y seguridad](docs/api-endpoints.md), con contratos, permisos y pruebas en Apidog.
+
+La API incluye consulta pública de categorías y productos publicados/disponibles mediante
+`GET /api/v1/menu/categories`, `GET /api/v1/menu/products` y `GET /api/v1/menu/products/:slug`.
+Consulta los parámetros, respuestas y reglas de publicación en [la guía de endpoints públicos](docs/endpoints-publicos.md).
+El menú público y los destacados de portada consumen los datos reales de estos endpoints,
+con categorías dinámicas, paginación completa y estados de carga, error y lista vacía.
+No muestran productos de ejemplo cuando falla la consulta pública.
+
+El backend incluye `POST /api/v1/auth/login`, `GET /api/v1/auth/me` y
+`POST /api/v1/auth/logout`. Consulta [el contrato de autenticación e integración para frontend](docs/autenticacion.md).
+Para crear el primer administrador local: `pnpm.cmd --dir apps/api users:create-admin`.
+
+Para crear categorías desde la API: `POST /api/v1/barista/categories`, con cookie de sesión,
+origen autorizado y `X-CSRF-Token`. Body mínimo: `name` y `slug`; respuesta `201`.
+Los pasos completos están en [la guía de autenticación y Apidog](docs/autenticacion.md#crear-una-categoría-desde-apidog).
+
+Los métodos `POST`, `PUT`, `PATCH` y `DELETE` bajo `/api/v1/barista/products` también
+exigen cookie de sesión, origen autorizado y `X-CSRF-Token`. Consulta
+[cómo probar productos en Apidog](docs/autenticacion.md#administrar-productos-desde-apidog).
+
+Los tipos de café publicados se consultan con `GET /api/v1/coffee-types`.
+Su creación, actualización, publicación y eliminación bajo `/api/v1/barista/coffee-types`
+requieren sesión, origen permitido y CSRF. Consulta [la guía de Coffee Types para Apidog](docs/coffee-types.md).
+
+El panel del personal incluye **Tipos de café** en `/barista/coffee-types`, para baristas
+y administradores. Su `GET /api/v1/barista/coffee-types` privado incluye publicados y borradores;
+la pantalla permite crear, editar, publicar/inactivar y eliminar con confirmación.
 
 ## 1. Funciones previstas
+
+La capa MariaDB incluye usuarios, sesiones, categorías, productos, tipos de café, pedidos, facturas y auditoría, con tablas relacionadas para variantes, extras e ítems. Consulta [el modelo y la migración MariaDB](docs/migracion-mariadb.md).
+Para preparar las tablas en una base nueva y exclusiva: `pnpm.cmd --dir apps/api db:prepare --apply`.
+Los modelos cuentan con servicios y endpoints de lectura para el menú público. La gestión de pedidos sigue pendiente.
 
 **Vista pública (sin login)**
 - Página de inicio e información de la cafetería.
@@ -28,11 +61,11 @@ El diseño visual se implementará a partir del prototipo de Figma de Ritual Cof
 | Navegación | React Router |
 | Backend | NestJS, Fastify, TypeScript (ESM) |
 | Pruebas backend | Vitest |
-| Base de datos | MongoDB 8 (contenedor Docker) |
-| Acceso a datos | Mongoose y `@nestjs/mongoose` |
+| Base de datos | MariaDB 11.4 (local y cPanel) |
+| Acceso a datos | Conector oficial `mariadb`, SQL parametrizado y transacciones |
 | Configuración API | `@nestjs/config` |
 
-El desarrollo es local. El servidor físico de la cafetería se configurará más adelante, después de auditar el entorno de hosting existente.
+El desarrollo local usa `infrastructure/compose.mariadb.yaml`. La publicación prevista es cPanel bajo `/app/`; consultar [la guía de despliegue](docs/despliegue-cpanel.md).
 
 ## 3. Estructura del repositorio
 
@@ -53,7 +86,7 @@ RitualCoffeWebApp/
 │   │       └── index.css
 │   └── api/                       # Backend NestJS
 │       ├── src/
-│       │   ├── app.module.ts      # Configuración y conexión Mongoose
+│       │   ├── app.module.ts      # Configuración y módulo MariaDB
 │       │   └── main.ts            # Arranque Fastify; prefijo /api/v1
 │       ├── test/
 │       ├── .env.example
@@ -61,7 +94,7 @@ RitualCoffeWebApp/
 ├── packages/
 │   └── contracts/                 # Tipos/contratos compartidos (pendiente)
 ├── infrastructure/
-│   ├── compose.dev.yaml           # MongoDB para desarrollo
+│   ├── compose.mariadb.yaml       # MariaDB de desarrollo (3308)
 │   └── .env.example
 ├── .gitignore
 ├── package.json                   # Scripts principales
@@ -101,7 +134,7 @@ npm install -g pnpm@10
 pnpm -v
 ```
 
-No hace falta instalar MongoDB directamente en Windows. Si `docker info` no muestra la sección `Server`, iniciar Docker Desktop y esperar a que su motor esté activo.
+No hace falta instalar MariaDB directamente en Windows. Si `docker info` no muestra la sección `Server`, iniciar Docker Desktop y esperar a que su motor esté activo.
 
 ## 5. Clonar el repositorio e instalar dependencias
 
@@ -119,86 +152,22 @@ pnpm install
 
 `pnpm install` instala las dependencias de todos los proyectos del workspace. **No subir** `node_modules` al repositorio y **sí versionar** `pnpm-lock.yaml`.
 
-## 6. Configurar MongoDB en Docker
+## 6. Configurar MariaDB local
 
-### 6.1. Crear variables privadas para el contenedor
+Los pasos completos y el procedimiento para conservar los datos anteriores están en [migración a MariaDB](docs/migracion-mariadb.md).
 
-Desde la raíz del repositorio:
-
-```powershell
-Copy-Item infrastructure/.env.example infrastructure/.env
-```
-
-Editar `infrastructure/.env` con valores propios. Ejemplo del **formato**, nunca usar una contraseña publicada:
-
-```dotenv
-MONGO_ROOT_USER=ritual_admin
-MONGO_ROOT_PASSWORD=REEMPLAZAR_POR_UN_SECRETO_ALEATORIO
-```
-
-> Una cuenta administradora de MongoDB es distinta del usuario de aplicación. **Cada desarrollador tendrá su propia contraseña local.** No compartir ni subir los `.env`.
-
-### 6.2. Levantar MongoDB
+En un equipo nuevo, copiar `infrastructure/mariadb.env.example` como `infrastructure/mariadb.env` y definir contraseñas privadas distintas para root y la aplicación. No reemplazar un archivo privado ya configurado.
 
 ```powershell
-docker compose --env-file infrastructure/.env -f infrastructure/compose.dev.yaml config --quiet
-docker compose --env-file infrastructure/.env -f infrastructure/compose.dev.yaml up -d
-docker ps
+docker compose --env-file infrastructure/mariadb.env -f infrastructure/compose.mariadb.yaml up -d
+pnpm.cmd --dir apps/api db:prepare --apply
 ```
 
-El contenedor esperado se llama `ritual-coffee-mongodb` y el puerto de desarrollo queda vinculado a `127.0.0.1:27017`. Los datos permanecen en un volumen Docker.
+MariaDB de desarrollo utiliza `127.0.0.1:3308`, base `ritual_coffee` y usuario `ritual_app`. Los datos persisten en un volumen propio. El backend y sus comandos leen las variables DB_* del archivo local como alternativa fuera de producción; las variables del proceso y de `apps/api/.env` tienen prioridad. El `.env` existente no se sobrescribe durante la migración.
 
-Si el puerto 27017 ya está ocupado, revisar qué proceso lo utiliza antes de modificar Compose. Evitar ejecutar dos instancias distintas de MongoDB con el mismo puerto.
+Si tienes datos anteriores de MongoDB, transferirlos **antes de crear usuarios o importar productos** en el destino, siguiendo la guía. MongoDB y su contenedor pueden conservarse mientras se verifica el corte. Si empiezas con una base vacía, crear un administrador con `users:create-admin` y cargar el menú con `menu:import --apply`.
 
-### 6.3. Crear la cuenta de aplicación (solo primera inicialización)
-
-Entrar con el usuario administrador configurado en `infrastructure/.env`:
-
-```powershell
-docker exec -it ritual-coffee-mongodb mongosh -u ritual_admin --authenticationDatabase admin --password
-```
-
-En `mongosh` (no en PowerShell):
-
-```javascript
-use ritual_coffee
-
-db.createUser({
-  user: 'ritual_app',
-  pwd: passwordPrompt(),
-  roles: [{ role: 'readWrite', db: 'ritual_coffee' }]
-})
-
-db.getUser('ritual_app')
-exit
-```
-
-Elegir una contraseña **distinta de la administradora** y guardarla en el gestor de contraseñas personal. Si el shell rechaza caracteres Unicode durante la normalización, utilizar una contraseña larga y aleatoria con caracteres ASCII.
-
-**No ejecutar `db.createUser` si el usuario ya existe.** Se puede comprobar con `db.getUser('ritual_app')` desde una sesión administradora.
-
-### 6.4. Configurar variables privadas de NestJS
-
-Desde la raíz:
-
-```powershell
-Copy-Item apps/api/.env.example apps/api/.env
-```
-
-Editar `apps/api/.env`:
-
-```dotenv
-PORT=3000
-MONGO_USER=ritual_app
-MONGO_PASSWORD=REEMPLAZAR_POR_CONTRASENA_DEL_USUARIO_DE_APLICACION
-MONGO_HOST=127.0.0.1
-MONGO_PORT=27017
-MONGO_DATABASE=ritual_coffee
-```
-
-La contraseña debe coincidir con la que se definió en `db.createUser`. **No usar la contraseña `MONGO_ROOT_PASSWORD` aquí.** La configuración NestJS arma una URI codificando las credenciales e incluye `authSource=ritual_coffee`.
-
-> **Importante:** las variables `MONGO_INITDB_ROOT_*` del archivo Compose se utilizan en la **primera inicialización** de un volumen vacío; editar `infrastructure/.env` después no cambia la contraseña de un usuario ya creado. No borrar volúmenes para “arreglar” contraseñas: se perderían datos.
+No usar el puerto 3307 ni `ritual_coffee_test` para desarrollo: corresponden a las pruebas aisladas. No borrar volúmenes ni usar `--remove-orphans` para resolver avisos de Compose: el contenedor MongoDB anterior debe conservarse hasta aceptar la transferencia.
 
 ## 7. Arrancar frontend y backend
 
@@ -212,6 +181,10 @@ pnpm dev:api
 
 Abrir `http://localhost:3000/api/v1`: actualmente devuelve `Hello World!`.
 
+También puedes consultar `http://localhost:3000/api/v1/menu/categories` y
+`http://localhost:3000/api/v1/menu/products`. Si la base está vacía, ambos listados devolverán
+`data: []`; las pruebas generan sus datos únicamente en la base aislada de pruebas.
+
 **Terminal 2 — Web**
 
 ```powershell
@@ -224,16 +197,31 @@ Rutas configuradas actualmente:
 
 | Ruta | Pantalla |
 | --- | --- |
-| `/` | Inicio público (provisional) |
-| `/menu` | Menú público (provisional) |
-| `/barista/login` | Login (provisional; todavía sin autenticación) |
-| `/barista` | Dashboard (provisional; no protegido) |
-| `/barista/menu` | Gestión del menú (provisional; no protegida) |
-| `/barista/orders` | Gestión de órdenes (provisional; no protegida) |
+| `/` | Inicio público |
+| `/menu` | Menú público desde la API |
+| `/login` | Inicio de sesión por username |
+| `/barista` | Área del personal, requiere sesión |
+| `/barista/menu` | Gestión del menú |
+| `/barista/coffee-types` | Gestión de tipos de café |
+| `/barista/users` | Gestión de usuarios; su API exige administrador |
+| `/barista/orders` | Pantalla de órdenes; su gestión real sigue pendiente |
 
 Detener cada servidor con `Ctrl + C`. Docker puede seguir activo cuando se cierran las terminales.
 
 ## 8. Compilar y ejecutar pruebas
+
+Para limpiar y volver a compilar backend y frontend con un solo comando:
+
+```powershell
+pnpm.cmd run rebuild
+```
+
+Usa `run rebuild` porque `pnpm rebuild` es un comando interno del gestor de paquetes.
+También puedes ejecutar `pnpm.cmd clean` para eliminar únicamente las salidas de compilación
+y las cachés de TypeScript, o `pnpm.cmd build` para compilar ambas aplicaciones sin limpieza previa.
+La limpieza conserva dependencias, archivos `.env` y datos de MariaDB y MongoDB. Detén los servidores
+en ejecución con `Ctrl + C` antes de limpiar. En PowerShell, `pnpm.cmd` evita posibles bloqueos
+de `pnpm.ps1` por la política de ejecución de scripts.
 
 Desde la raíz:
 
@@ -244,7 +232,7 @@ pnpm --dir apps/api test
 pnpm --dir apps/api test:e2e
 ```
 
-Las pruebas de NestJS actuales cubren la plantilla inicial; **no prueban todavía productos, pedidos o permisos**. La conexión y operaciones de prueba en MongoDB ya se validaron manualmente durante la configuración original; cada colaborador debe comprobar también su conexión local al arrancar la API.
+Las pruebas unitarias cubren esquemas, validaciones, autenticación y la independencia de Mongoose en producción. Las e2e usan Fastify y MariaDB, verifican transferencia, rollback, persistencia, permisos, endpoints y sesiones en la base local aislada `ritual_coffee_test`, y eliminan únicamente sus propias filas. Sus credenciales y requisitos se explican en [la guía MariaDB](docs/migracion-mariadb.md).
 
 ## 9. Comandos de Docker útiles
 
@@ -254,14 +242,14 @@ Desde la raíz:
 # Ver contenedores
 docker ps
 
-# Consultar logs de MongoDB
-docker logs ritual-coffee-mongodb --tail 100
+# Consultar logs de MariaDB
+docker logs ritual-coffee-mariadb --tail 100
 
-# Detener MongoDB sin borrar el volumen
-docker compose --env-file infrastructure/.env -f infrastructure/compose.dev.yaml down
+# Detener MariaDB sin borrar el volumen
+docker compose --env-file infrastructure/mariadb.env -f infrastructure/compose.mariadb.yaml down
 
-# Volver a arrancar MongoDB
-docker compose --env-file infrastructure/.env -f infrastructure/compose.dev.yaml up -d
+# Volver a arrancar MariaDB
+docker compose --env-file infrastructure/mariadb.env -f infrastructure/compose.mariadb.yaml up -d
 ```
 
 **Nunca ejecutar `docker compose down -v` sin autorización y copia de seguridad:** la opción `-v` elimina los volúmenes gestionados por Compose y puede destruir los datos locales.
@@ -303,17 +291,25 @@ No subir contraseñas, archivos `.env`, `node_modules`, `dist`, ni `*.tsbuildinf
 | --- | --- |
 | `pnpm` no se reconoce | Instalar `pnpm@10` y reiniciar terminal |
 | `docker info` no conecta al motor | Abrir Docker Desktop y comprobar contenedores Linux/WSL 2 |
-| Puerto `27017` ocupado | Ver procesos y contenedores existentes antes de cambiar puertos |
-| Error de autenticación MongoDB | Confirmar usuario, contraseña y `authSource`; no confundir usuario root con `ritual_app` |
+| Puerto `3308` ocupado | Ver procesos y contenedores existentes antes de cambiar puertos |
+| Error de conexión MariaDB | Confirmar DB_HOST/PORT/DATABASE/USER/PASSWORD y preparar las tablas; no usar la base de la página anterior |
 | `.env: not found` | Ejecutar comandos desde la carpeta correcta; el backend usa `apps/api/.env` |
 | Puerto `3000` o `5173` ocupado | Detener proceso previo y revisar el puerto real que anuncia cada servidor |
 | Vite no reconoce `@theme` en VS Code | Instalar Tailwind CSS IntelliSense; si Vite compila, puede ser solo aviso del editor |
 | Recargar `/menu` en producción devuelve 404 | Configurar fallback SPA en el servidor web (durante desarrollo Vite lo maneja) |
 
+## Importar el menú del PDF
+
+La [guía de importación del menú](docs/importar-menu-pdf.md) explica cómo validar los 41 productos, simular la carga y aplicar únicamente registros faltantes conservando los datos existentes.
+
+## Despliegue en cPanel
+
+Consultar la [guía de despliegue bajo `/app/`](docs/despliegue-cpanel.md). `pnpm.cmd run package:cpanel` prepara frontend y backend en `artifacts/` sin credenciales; la nueva base MariaDB de producción se crea desde cPanel.
+
 ## 12. Próximas etapas
 
 1. Diseñar e implementar los componentes reales desde Figma.
-2. Construir login y control de autorización para baristas (backend y frontend).
+2. Conectar el frontend con la autenticación existente y añadir autorización al futuro CRUD privado.
 3. Implementar categorías/productos, visibilidad y disponibilidad.
 4. Implementar creación y estados de órdenes, preservando precios históricos.
 5. Completar la PWA instalable (manifest, service worker, políticas de caché).
