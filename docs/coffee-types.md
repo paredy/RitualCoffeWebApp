@@ -1,8 +1,48 @@
 # Coffee Types: endpoints y pruebas en Apidog
 
 Esta colección contiene información de especies y variedades de café. No son bebidas del
-menú y actualmente no tiene referencias a productos ni categorías. Esta entrega solo
-implementa el backend; no cambia el frontend ni crea registros en la base de desarrollo.
+menú y actualmente no tiene referencias a productos ni categorías. La API no crea registros
+automáticamente en la base de desarrollo.
+
+## Consulta desde Nuestro Café
+
+La página pública `/nuestro-cafe` consulta `GET /api/v1/coffee-types` al abrirse, sin cookie,
+login ni token CSRF. Usa el proxy `/api` de Vite en desarrollo; el despliegue debe dirigir
+esa misma ruta al backend. Se conserva el orden que devuelve el servidor.
+
+Las tarjetas muestran nombre, especie/variedad, descripción y, cuando existen, nombre
+científico, origen, notas de sabor e imagen. No se muestran valores estáticos de altura,
+proceso, método recomendado ni cosecha, porque no son campos del contrato actual.
+Si falta la imagen o falla su carga, aparece una alternativa visual. El enlace al menú
+es una navegación general; no representa una relación de Coffee Types con productos.
+
+Mientras carga se informa al visitante. Una respuesta `data: []` muestra un mensaje de
+lista vacía; no activa datos de ejemplo. Los errores de red, HTTP o formato muestran un
+mensaje con botón Reintentar. Al salir de la página se cancela la solicitud pendiente.
+
+Para comprobarlo, crea un registro por POST y publícalo con PATCH, abre `/nuestro-cafe`,
+y confirma que aparece. Despublícalo y recarga: debe desaparecer. Si no hay publicados,
+debe aparecer el mensaje de lista vacía.
+
+## Gestión desde el panel
+
+La sección **Tipos de café**, en `/barista/coffee-types`, está disponible para baristas y
+administradores con sesión activa, tanto en la navegación móvil como en escritorio.
+Consulta el GET privado para incluir registros publicados, inactivos y borradores.
+
+Permite buscar por nombre, slug, nombre científico u origen, filtrar por publicación,
+crear y editar todos los campos, publicar/inactivar y eliminar con confirmación explícita.
+El formulario permite generar el slug desde el nombre y escribir una nota de sabor por línea.
+La imagen es una URL/ruta de texto; no hay subida de archivos. Los registros nuevos se
+preparan como borradores salvo que se marque la casilla de publicación.
+
+Las operaciones usan la cookie y CSRF existentes. No se actualiza el listado local hasta
+que el servidor confirme la operación. Durante un guardado se bloquean las acciones para
+evitar duplicarlas. Si hay errores, se informa al usuario sin simular éxito ni perder el
+formulario. El botón **Actualizar** vuelve a consultar el catálogo. Despublicar mantiene
+el registro en administración y lo retira del GET público; recarga Nuestro Café para verlo.
+
+No requiere cambios en el esquema, ejecutar el seed ni crear cuentas automáticamente.
 
 ## Endpoints
 
@@ -11,15 +51,18 @@ Prefijo local: `http://localhost:3000/api/v1`.
 | Acceso | Método | Ruta | Resultado correcto |
 | --- | --- | --- | --- |
 | Público | GET | `/coffee-types` | `200`, `{ "data": [...] }` con todos los publicados |
+| Privado | GET | `/barista/coffee-types` | `200`, `{ "data": [...] }` con publicados y borradores |
 | Privado | POST | `/barista/coffee-types` | `201`, `{ "data": { ... } }` con el registro creado |
 | Privado | PUT | `/barista/coffee-types/:id` | `200`, `{ "data": { ... } }` con el registro actualizado |
 | Privado | PATCH | `/barista/coffee-types/:id/publication` | `200`, `{ "data": { ... } }` con el estado solicitado |
 | Privado | DELETE | `/barista/coffee-types/:id` | `200`, `{ "success": true }` |
 
-El GET no requiere sesión ni CSRF, devuelve únicamente `isPublished: true` y ordena por
+El GET público no requiere sesión ni CSRF, devuelve únicamente `isPublished: true` y ordena por
 `sortOrder` ascendente, con desempate por id. Devuelve todos los publicados, sin paginación
 ni filtros. Los parámetros de consulta desconocidos se rechazan; `?isPublished=false` no
-permite leer borradores. No se agregan consultas privadas ni un GET por slug o id.
+permite leer borradores. El GET privado exige cookie de sesión válida, sin CSRF ni Origin
+obligatorios como guards; devuelve todos con el mismo contrato y orden. Envía `Cache-Control:
+no-store`. Ninguno acepta query desconocidos. No hay un GET individual por slug o id.
 
 Las escrituras admiten administradores y baristas activos. Requieren la cookie de sesión
 del login, el origen permitido y `X-CSRF-Token` de esa misma sesión. Una sesión cerrada,
@@ -29,7 +72,7 @@ vencida o de un usuario inactivo no permite modificar datos.
 
 Inicia sesión con `POST /api/v1/auth/login`. Mantén `localhost` tanto en el login como en las
 peticiones siguientes para que Apidog envíe la cookie `ritual_session` correspondiente.
-No uses Bearer ni Basic Auth. En las cuatro operaciones privadas envía:
+No uses Bearer ni Basic Auth. En las cuatro operaciones de escritura privadas envía:
 
 ```http
 Origin: http://localhost:5173

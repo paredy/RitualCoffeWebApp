@@ -1,3 +1,5 @@
+> **Migracion MariaDB:** las referencias a MongoDB, Compass y comandos antiguos en este documento son historicas. Para configurar la persistencia actual y transferir datos, seguir [la guia MariaDB](migracion-mariadb.md). Los endpoints y requisitos de autenticacion se mantienen.
+
 # Autenticación del personal — contrato del backend
 
 Esta entrega implementa únicamente el backend. No modifica `apps/web`, no conecta la pantalla

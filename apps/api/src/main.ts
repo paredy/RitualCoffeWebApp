@@ -5,11 +5,17 @@ import {
 } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import { configureHttpApp } from './common/configure-http-app.js';
+import { apiMountPath, mountedApiUrl } from './common/deployment.js';
+import type { IncomingMessage } from 'node:http';
 
 async function bootstrap() {
+  const mount = apiMountPath(process.env.API_MOUNT_PATH);
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter(),
+    new FastifyAdapter({
+      rewriteUrl: (request: IncomingMessage) =>
+        mountedApiUrl(request.url ?? '/', mount),
+    }),
   );
 
   await configureHttpApp(app);
@@ -19,7 +25,7 @@ async function bootstrap() {
 
   await app.listen(port, '127.0.0.1');
 
-  console.log(`Ritual Coffee API: http://localhost:${port}/api/v1`);
+  console.log(`Ritual Coffee API iniciada. Ruta: ${mount || '/api'}/v1`);
 }
 
 await bootstrap();

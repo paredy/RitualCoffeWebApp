@@ -1,20 +1,22 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { mongo, type Model } from 'mongoose';
-import { CoffeeType } from './schemas/coffee-type.schema.js';
+import {
+  SqlDatabase,
+  duplicateSql,
+  insertRow,
+  jsonArray,
+  newId,
+} from '../database/sql/database.js';
 import type { CreateCoffeeTypeDto } from './dto/create-coffee-type.dto.js';
 import type { UpdateCoffeeTypeDto } from './dto/update-coffee-type.dto.js';
-import {
-  toCoffeeType,
-  type CoffeeTypeResponseDto,
-} from './dto/coffee-type-response.dto.js';
+import type { CoffeeTypeResponseDto } from './dto/coffee-type-response.dto.js';
 
-const editableFields = [
+const fields = [
   'name',
   'slug',
   'classification',
@@ -26,101 +28,105 @@ const editableFields = [
   'isPublished',
   'sortOrder',
 ] as const;
+const projection =
+  'id,name,slug,classification,scientificName,description,origin,flavorNotes,imageUrl,isPublished,sortOrder';
+type Row = Omit<
+  CoffeeTypeResponseDto,
+  'flavorNotes' | 'isPublished' | 'sortOrder'
+> & { flavorNotes: unknown; isPublished: number; sortOrder: bigint };
+const view = (row: Row): CoffeeTypeResponseDto => ({
+  ...row,
+  flavorNotes: jsonArray(row.flavorNotes),
+  isPublished: Boolean(row.isPublished),
+  sortOrder: Number(row.sortOrder),
+});
 
 @Injectable()
 export class CoffeeTypesService {
-  constructor(
-    @InjectModel(CoffeeType.name)
-    private readonly coffeeTypes: Model<CoffeeType>,
-  ) {}
-
-  async listPublic(): Promise<{ data: CoffeeTypeResponseDto[] }> {
-    const types = await this.coffeeTypes
-      .find({ isPublished: true })
-      .select({
-        name: 1,
-        slug: 1,
-        classification: 1,
-        scientificName: 1,
-        description: 1,
-        origin: 1,
-        flavorNotes: 1,
-        imageUrl: 1,
-        isPublished: 1,
-        sortOrder: 1,
-      })
-      .sort({ sortOrder: 1, _id: 1 })
-      .lean()
-      .exec();
-    return { data: types.map(toCoffeeType) };
+  constructor(@Inject(SqlDatabase) private readonly db: SqlDatabase) {}
+  async listPublic() {
+    return {
+      data: (
+        await this.db.query<Row>(
+          `SELECT ${projection} FROM coffee_types WHERE isPublished=1 ORDER BY sortOrder,id`,
+        )
+      ).map(view),
+    };
   }
-
-  async create(
-    dto: CreateCoffeeTypeDto,
-  ): Promise<{ data: CoffeeTypeResponseDto }> {
+  async listAll() {
+    return {
+      data: (
+        await this.db.query<Row>(
+          `SELECT ${projection} FROM coffee_types ORDER BY sortOrder,id`,
+        )
+      ).map(view),
+    };
+  }
+  private async get(id: string) {
+    const [row] = await this.db.query<Row>(
+      `SELECT ${projection} FROM coffee_types WHERE id=?`,
+      [id],
+    );
+    if (!row) throw new NotFoundException('Tipo de café no encontrado');
+    return { data: view(row) };
+  }
+  async create(dto: CreateCoffeeTypeDto) {
+    const id = newId();
     try {
-      const type = await this.coffeeTypes.create({
+      await insertRow(this.db, 'coffee_types', {
+        id,
         name: dto.name,
         slug: dto.slug,
         classification: dto.classification,
+        scientificName: dto.scientificName ?? null,
         description: dto.description,
-        scientificName: dto.scientificName,
-        origin: dto.origin,
-        flavorNotes: dto.flavorNotes,
-        imageUrl: dto.imageUrl,
-        isPublished: dto.isPublished,
-        sortOrder: dto.sortOrder,
+        origin: dto.origin ?? null,
+        flavorNotes: JSON.stringify(dto.flavorNotes ?? []),
+        imageUrl: dto.imageUrl ?? null,
+        isPublished: dto.isPublished ?? false,
+        sortOrder: dto.sortOrder ?? 0,
       });
-      return { data: toCoffeeType(type) };
     } catch (error) {
-      this.rethrowWriteError(error);
+      this.writeError(error);
     }
+    return this.get(id);
   }
-
-  async update(
-    id: string,
-    dto: UpdateCoffeeTypeDto,
-  ): Promise<{ data: CoffeeTypeResponseDto }> {
-    if (!editableFields.some((field) => dto[field] !== undefined))
+  async update(id: string, dto: UpdateCoffeeTypeDto) {
+    const selected = fields.filter((field) => dto[field] !== undefined);
+    if (!selected.length)
       throw new BadRequestException(
         'Incluye al menos un campo para actualizar',
       );
-    const type = await this.requireById(id);
-    for (const field of editableFields) {
-      if (dto[field] !== undefined) type.set(field, dto[field]);
-    }
+    await this.get(id);
     try {
-      await type.save();
-      return { data: toCoffeeType(type) };
+      await this.db.execute(
+        `UPDATE coffee_types SET ${selected.map((field) => `${field}=?`).join(',')} WHERE id=?`,
+        [
+          ...selected.map((field) =>
+            field === 'flavorNotes' ? JSON.stringify(dto[field]) : dto[field],
+          ),
+          id,
+        ],
+      );
     } catch (error) {
-      this.rethrowWriteError(error);
+      this.writeError(error);
     }
+    return this.get(id);
   }
-
-  async setPublication(
-    id: string,
-    isPublished: boolean,
-  ): Promise<{ data: CoffeeTypeResponseDto }> {
-    const type = await this.requireById(id);
-    type.isPublished = isPublished;
-    await type.save();
-    return { data: toCoffeeType(type) };
+  async setPublication(id: string, isPublished: boolean) {
+    return this.update(id, { isPublished });
   }
-
   async delete(id: string): Promise<{ success: true }> {
-    const type = await this.coffeeTypes.findByIdAndDelete(id).exec();
-    if (!type) throw new NotFoundException('Tipo de café no encontrado');
+    const result = await this.db.execute(
+      'DELETE FROM coffee_types WHERE id=?',
+      [id],
+    );
+    if (!result.affectedRows)
+      throw new NotFoundException('Tipo de café no encontrado');
     return { success: true };
   }
-
-  private async requireById(id: string) {
-    const type = await this.coffeeTypes.findById(id).exec();
-    if (!type) throw new NotFoundException('Tipo de café no encontrado');
-    return type;
-  }
-
-  private rethrowWriteError(error: unknown): never {
-    if (error instanceof mongo.MongoServerError && error.code === 11000)
+  private writeError(error: unknown): never {
+    if (duplicateSql(error))
       throw new ConflictException('Ya existe un tipo de café con ese slug');
     throw error;
   }

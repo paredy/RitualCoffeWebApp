@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   Inject,
   Param,
   Patch,
@@ -21,19 +22,26 @@ import { CoffeeTypeIdDto } from './dto/coffee-type-id.dto.js';
 import { CoffeeTypePublicationDto } from './dto/coffee-type-publication.dto.js';
 
 @Controller('barista/coffee-types')
-@UseGuards(AuthOriginGuard, SessionAuthGuard, CsrfGuard)
 export class BaristaCoffeeTypesController {
   constructor(
     @Inject(CoffeeTypesService)
     private readonly coffeeTypes: CoffeeTypesService,
   ) {}
 
+  @Get()
+  @UseGuards(SessionAuthGuard)
+  list(@Query() _query: EmptyQueryDto) {
+    return this.coffeeTypes.listAll();
+  }
+
   @Post()
+  @UseGuards(AuthOriginGuard, SessionAuthGuard, CsrfGuard)
   create(@Body() dto: CreateCoffeeTypeDto, @Query() _query: EmptyQueryDto) {
     return this.coffeeTypes.create(dto);
   }
 
   @Put(':id')
+  @UseGuards(AuthOriginGuard, SessionAuthGuard, CsrfGuard)
   update(
     @Param() params: CoffeeTypeIdDto,
     @Body() dto: UpdateCoffeeTypeDto,
@@ -43,6 +51,7 @@ export class BaristaCoffeeTypesController {
   }
 
   @Patch(':id/publication')
+  @UseGuards(AuthOriginGuard, SessionAuthGuard, CsrfGuard)
   setPublication(
     @Param() params: CoffeeTypeIdDto,
     @Body() dto: CoffeeTypePublicationDto,
@@ -52,6 +61,7 @@ export class BaristaCoffeeTypesController {
   }
 
   @Delete(':id')
+  @UseGuards(AuthOriginGuard, SessionAuthGuard, CsrfGuard)
   delete(
     @Param() params: CoffeeTypeIdDto,
     @Body() _body: EmptyQueryDto,
