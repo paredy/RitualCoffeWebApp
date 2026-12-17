@@ -3,6 +3,7 @@ import { NavLink, Link, Outlet, useLocation } from 'react-router';
 import { Menu, X, Clock, MapPin, Sparkles } from 'lucide-react';
 import { Button, WhatsAppIcon, InstagramIcon } from '../../shared/ui';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
+import devBricksLogo from '../../assets/devbricks-logo.png';
 
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -192,9 +193,6 @@ export function PublicLayout() {
               <p className="text-cream/80 text-sm max-w-md leading-relaxed">
                 Honramos cada grano desde su origen. Un espacio dedicado a la ciencia, el arte del tostado y el ritual de una taza de café perfecta.
               </p>
-              <div className="text-xs text-gold/80 font-mono pt-2">
-                PWA Habilitada · Consulta nuestro menú sin conexión
-              </div>
             </div>
 
             {/* Col 2: Enlaces Rápidos */}
@@ -206,7 +204,6 @@ export function PublicLayout() {
                 <li><Link to="/talleres" className="hover:text-gold transition-colors">Talleres & Catas</Link></li>
                 <li><Link to="/menu" className="hover:text-gold transition-colors">Menú de Temporada</Link></li>
                 <li><Link to="/visitanos" className="hover:text-gold transition-colors">Horarios y Ubicación</Link></li>
-                <li><Link to="/login" className="hover:text-gold transition-colors">Iniciar Sesión</Link></li>
               </ul>
             </div>
 
@@ -246,12 +243,19 @@ export function PublicLayout() {
             </div>
           </div>
 
-          <div className="border-t border-forest-light mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-cream/50 gap-4">
+          <div className="border-t border-forest-light mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-cream/55 gap-4 text-center sm:text-left">
             <p>© {new Date().getFullYear()} Ritual Coffee Lab. Todos los derechos reservados.</p>
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
+              <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-3">
+                <span className="text-cream/70">Desarrollado por:</span>
+                <img
+                  src={devBricksLogo}
+                  alt="DevBricks"
+                  className="h-20 sm:h-24 w-auto object-contain"
+                />
+              </div>
+              <span className="hidden sm:inline text-cream/30">·</span>
               <Link to="/barista" className="hover:text-gold transition-colors">Portal Baristas</Link>
-              <span>·</span>
-              <span className="text-gold/70">Diseño fiel a Figma</span>
             </div>
           </div>
         </div>
