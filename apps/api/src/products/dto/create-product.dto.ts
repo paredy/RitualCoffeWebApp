@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   Min,
   MinLength,
 } from 'class-validator';
@@ -17,7 +18,8 @@ export class CreateProductDto {
   category!: string;
 
   @IsNumber()
-  @Min(0)
+  @Min(0.01, { message: 'El precio debe ser mayor a $0.00' })
+  @Max(200, { message: 'El precio no puede superar $200.00 USD' })
   price!: number;
 
   @IsOptional()
