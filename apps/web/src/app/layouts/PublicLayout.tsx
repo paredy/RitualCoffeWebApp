@@ -8,6 +8,7 @@ import devBricksLogo from '../../assets/devbricks-logo.png';
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const isTemporaryBuild = import.meta.env.MODE === 'cpanel-temporary';
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -254,8 +255,12 @@ export function PublicLayout() {
                   className="h-20 sm:h-24 w-auto object-contain"
                 />
               </div>
-              <span className="hidden sm:inline text-cream/30">·</span>
-              <Link to="/barista" className="hover:text-gold transition-colors">Portal Baristas</Link>
+              {!isTemporaryBuild && (
+                <>
+                  <span className="hidden sm:inline text-cream/30">·</span>
+                  <Link to="/barista" className="hover:text-gold transition-colors">Portal Baristas</Link>
+                </>
+              )}
             </div>
           </div>
         </div>

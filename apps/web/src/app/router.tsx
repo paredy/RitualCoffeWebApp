@@ -17,6 +17,7 @@ import { BaristaOrdersPage } from '../features/barista/pages/BaristaOrdersPage';
 import { BaristaPOSPage } from '../features/barista/pages/BaristaPOSPage';
 import { BaristaMenuPage } from '../features/barista/pages/BaristaMenuPage';
 import { AdminUsersPage } from '../features/admin/pages/AdminUsersPage';
+import { CoffeeTypesPage } from '../features/coffee-types/pages/CoffeeTypesPage';
 
 export const router = createBrowserRouter([
   {
@@ -81,10 +82,14 @@ export const router = createBrowserRouter([
         path: 'users',
         Component: AdminUsersPage,
       },
+      {
+        path: 'coffee-types',
+        Component: CoffeeTypesPage,
+      },
     ],
   },
   {
     path: '*',
     Component: HomePage,
   },
-]);
+], { basename: import.meta.env.BASE_URL });

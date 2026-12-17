@@ -1,3 +1,5 @@
+> **Migracion MariaDB:** las referencias a MongoDB, Compass y comandos antiguos en este documento son historicas. Para configurar la persistencia actual y transferir datos, seguir [la guia MariaDB](migracion-mariadb.md). Los endpoints y requisitos de autenticacion se mantienen.
+
 # Modelos de datos de Ritual Coffee
 
 La capa de datos usa NestJS, Mongoose y MongoDB 8. Los siete modelos de negocio y el modelo técnico de sesiones están registrados

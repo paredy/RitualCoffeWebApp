@@ -11,7 +11,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { CODE_PATTERN } from '../../common/schema-validation.js';
+import { CODE_PATTERN } from '../../common/code-pattern.js';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;

@@ -5,11 +5,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Types, type Model } from 'mongoose';
+import {
+  SqlDatabase,
+  duplicateSql,
+  insertRow,
+  newId,
+  validId,
+  type SqlExecutor,
+} from '../database/sql/database.js';
 import { PasswordService } from '../auth/password.service.js';
-import { Session } from '../auth/schemas/session.schema.js';
-import { User, type UserDocument } from './schemas/user.schema.js';
+import type { SqlUser } from '../auth/auth.service.js';
 import type { CreateStaffUserDto } from './dto/create-staff-user.dto.js';
 import type { UpdateUserCredentialsDto } from './dto/update-user-credentials.dto.js';
 
@@ -22,164 +27,124 @@ export interface StaffUserView {
   isActive: boolean;
   lastLoginAt: Date | null;
 }
-
-function toStaffUserView(user: UserDocument): StaffUserView {
-  return {
-    id: user._id.toString(),
-    name: user.name,
-    username: user.username,
-    email: user.email,
-    role: user.role,
-    isActive: user.isActive,
-    lastLoginAt: user.lastLoginAt ?? null,
-  };
-}
+const columns = 'id,name,username,email,role,isActive,lastLoginAt';
+const view = (row: SqlUser): StaffUserView => ({
+  id: row.id,
+  name: row.name,
+  username: row.username,
+  email: row.email,
+  role: row.role,
+  isActive: Boolean(row.isActive),
+  lastLoginAt: row.lastLoginAt,
+});
 
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectModel(User.name) private readonly users: Model<User>,
-    @InjectModel(Session.name) private readonly sessions: Model<Session>,
+    @Inject(SqlDatabase) private readonly db: SqlDatabase,
     @Inject(PasswordService) private readonly passwords: PasswordService,
   ) {}
-
-  async listAll(): Promise<{ data: StaffUserView[] }> {
-    const docs = await this.users
-      .find({})
-      .sort({ role: 1, name: 1 })
-      .exec();
-    return { data: docs.map(toStaffUserView) };
+  async listAll() {
+    return {
+      data: (
+        await this.db.query<SqlUser>(
+          `SELECT ${columns} FROM users ORDER BY role,name,id`,
+        )
+      ).map(view),
+    };
   }
-
-  async createUser(dto: CreateStaffUserDto): Promise<{ data: StaffUserView }> {
-    const existing = await this.users
-      .findOne({
-        $or: [{ username: dto.username }, { email: dto.email }],
-      })
-      .exec();
-
-    if (existing) {
-      if (existing.username === dto.username) {
-        throw new ConflictException('Ya existe un usuario con ese username');
-      }
-      throw new ConflictException('Ya existe un usuario con ese email');
-    }
-
+  private conflict(error: unknown): never {
+    if (duplicateSql(error))
+      throw new ConflictException(
+        'Ya existe un usuario con ese username o email',
+      );
+    throw error;
+  }
+  async createUser(dto: CreateStaffUserDto) {
+    const id = newId();
     const passwordHash = await this.passwords.hash(dto.password);
-    const created = await this.users.create({
-      name: dto.name,
-      username: dto.username,
-      email: dto.email,
-      passwordHash,
-      role: dto.role ?? 'barista',
-      isActive: true,
+    try {
+      await insertRow(this.db, 'users', {
+        id,
+        name: dto.name,
+        username: dto.username,
+        email: dto.email,
+        passwordHash,
+        role: dto.role ?? 'barista',
+        isActive: true,
+      });
+    } catch (error) {
+      this.conflict(error);
+    }
+    return this.get(id);
+  }
+  private async get(id: string, db: SqlExecutor = this.db, lock = false) {
+    if (!validId(id))
+      throw new BadRequestException('Identificador de usuario no válido');
+    const [row] = await db.query<SqlUser>(
+      `SELECT ${columns} FROM users WHERE id=?${lock ? ' FOR UPDATE' : ''}`,
+      [id],
+    );
+    if (!row) throw new NotFoundException('Usuario no encontrado');
+    return { data: view(row) };
+  }
+  private async policy(
+    id: string,
+    field: 'role' | 'isActive',
+    value: string | boolean,
+  ) {
+    return this.db.transaction(async (db) => {
+      await db.query(
+        "SELECT name FROM app_locks WHERE name='admin-policy' FOR UPDATE",
+      );
+      const { data: user } = await this.get(id, db, true);
+      const removes = field === 'role' ? value !== 'admin' : value === false;
+      if (user.role === 'admin' && user.isActive && removes) {
+        const others = await db.query<{ id: string }>(
+          "SELECT id FROM users WHERE role='admin' AND isActive=1 AND id<>? FOR UPDATE",
+          [id],
+        );
+        if (!others.length)
+          throw new BadRequestException(
+            'Debe haber al menos un administrador activo en el sistema',
+          );
+      }
+      await db.execute(`UPDATE users SET ${field}=? WHERE id=?`, [value, id]);
+      if (field === 'isActive' && value === false)
+        await db.execute('DELETE FROM sessions WHERE userId=?', [id]);
+      return this.get(id, db);
     });
-
-    return { data: toStaffUserView(created) };
   }
-
-  async updateRole(
-    id: string,
-    newRole: 'admin' | 'barista',
-  ): Promise<{ data: StaffUserView }> {
-    if (!Types.ObjectId.isValid(id)) {
-      throw new BadRequestException('Identificador de usuario no válido');
-    }
-
-    const user = await this.users.findById(id).exec();
-    if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
-    }
-
-    if (user.role === 'admin' && newRole !== 'admin' && user.isActive) {
-      const otherActiveAdmins = await this.users.countDocuments({
-        _id: { $ne: user._id },
-        role: 'admin',
-        isActive: true,
+  async updateRole(id: string, role: 'admin' | 'barista') {
+    return this.policy(id, 'role', role);
+  }
+  async updateStatus(id: string, isActive: boolean) {
+    return this.policy(id, 'isActive', isActive);
+  }
+  async updateCredentials(id: string, dto: UpdateUserCredentialsDto) {
+    const passwordHash =
+      dto.password === undefined
+        ? undefined
+        : await this.passwords.hash(dto.password);
+    try {
+      return await this.db.transaction(async (db) => {
+        await this.get(id, db, true);
+        if (dto.username !== undefined)
+          await db.execute('UPDATE users SET username=? WHERE id=?', [
+            dto.username,
+            id,
+          ]);
+        if (passwordHash) {
+          await db.execute('UPDATE users SET passwordHash=? WHERE id=?', [
+            passwordHash,
+            id,
+          ]);
+          await db.execute('DELETE FROM sessions WHERE userId=?', [id]);
+        }
+        return this.get(id, db);
       });
-      if (otherActiveAdmins < 1) {
-        throw new BadRequestException(
-          'Debe haber al menos un administrador activo en el sistema',
-        );
-      }
+    } catch (error) {
+      this.conflict(error);
     }
-
-    user.role = newRole;
-    await user.save();
-    return { data: toStaffUserView(user) };
-  }
-
-  async updateStatus(
-    id: string,
-    isActive: boolean,
-  ): Promise<{ data: StaffUserView }> {
-    if (!Types.ObjectId.isValid(id)) {
-      throw new BadRequestException('Identificador de usuario no válido');
-    }
-
-    const user = await this.users.findById(id).exec();
-    if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
-    }
-
-    if (user.role === 'admin' && !isActive && user.isActive) {
-      const otherActiveAdmins = await this.users.countDocuments({
-        _id: { $ne: user._id },
-        role: 'admin',
-        isActive: true,
-      });
-      if (otherActiveAdmins < 1) {
-        throw new BadRequestException(
-          'No se puede desactivar al último administrador activo',
-        );
-      }
-    }
-
-    user.isActive = isActive;
-    await user.save();
-
-    if (!isActive) {
-      await this.sessions.deleteMany({ userId: user._id }).exec();
-    }
-
-    return { data: toStaffUserView(user) };
-  }
-
-  async updateCredentials(
-    id: string,
-    dto: UpdateUserCredentialsDto,
-  ): Promise<{ data: StaffUserView }> {
-    if (!Types.ObjectId.isValid(id)) {
-      throw new BadRequestException('Identificador de usuario no válido');
-    }
-
-    const user = await this.users.findById(id).exec();
-    if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
-    }
-
-    if (dto.username !== undefined && dto.username !== user.username) {
-      const conflict = await this.users
-        .findOne({ username: dto.username, _id: { $ne: user._id } })
-        .exec();
-      if (conflict) {
-        throw new ConflictException('Ya existe un usuario con ese username');
-      }
-      user.username = dto.username;
-    }
-
-    let passwordChanged = false;
-    if (dto.password !== undefined) {
-      user.passwordHash = await this.passwords.hash(dto.password);
-      passwordChanged = true;
-    }
-
-    await user.save();
-
-    if (passwordChanged) {
-      await this.sessions.deleteMany({ userId: user._id }).exec();
-    }
-
-    return { data: toStaffUserView(user) };
   }
 }

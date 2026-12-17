@@ -52,6 +52,68 @@ describe('Menú público (Fastify + MongoDB aislado)', () => {
     });
   }
 
+  it('el cliente del menú interpreta categorías, variantes y extras de MongoDB sin sesión', async () => {
+    const client = await vi.importActual<{
+      fetchPublicMenu(
+        signal: AbortSignal,
+      ): Promise<{
+        categories: PublicCategoryResponseDto[];
+        products: PublicProductResponseDto[];
+      }>;
+    }>('../../web/src/features/menu/api/publicMenuApi');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(
+      async (
+        url: string | URL | Request,
+        options?: RequestInit,
+      ): Promise<Response> => {
+        expect(options?.credentials).toBe('omit');
+        expect(options?.cache).toBe('no-store');
+        const response = await app!.inject({
+          method: 'GET',
+          url:
+            typeof url === 'string'
+              ? url
+              : url instanceof URL
+                ? url.href
+                : url.url,
+        });
+        return new Response(response.body, { status: response.statusCode });
+      },
+    ) as typeof fetch;
+    try {
+      const menu = await client.fetchPublicMenu(new AbortController().signal);
+      expect(menu.categories.some((item) => item.slug === emptySlug)).toBe(
+        true,
+      );
+      expect(menu.categories.some((item) => item.slug === inactiveSlug)).toBe(
+        false,
+      );
+      expect(
+        menu.products.find((item) => item.slug === fixedSlug),
+      ).toMatchObject({
+        pricingType: 'fixed',
+        price: '3.50',
+        extras: [{ code: 'milk', price: '0.75' }],
+      });
+      expect(
+        menu.products.find((item) => item.slug === variantSlug),
+      ).toMatchObject({
+        pricingType: 'variant',
+        price: null,
+        variants: [
+          { code: 'small', price: '2.50' },
+          { code: 'large', price: '4.50' },
+        ],
+      });
+      expect(
+        menu.products.some((item) => excludedSlugs.includes(item.slug)),
+      ).toBe(false);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   beforeAll(async () => {
     connection = createConnection(testMongoUri(), {
       autoIndex: false,

@@ -1,4 +1,5 @@
 import { getCsrfToken, type UserRole } from '../../auth/api/authApi';
+import { API_BASE as ROOT_API_BASE } from '../../../shared/api/config';
 
 export interface StaffUser {
   id: string;
@@ -18,7 +19,7 @@ export interface CreateStaffUserInput {
   role: UserRole;
 }
 
-const API_BASE = '/api/v1/admin/users';
+const API_BASE = `${ROOT_API_BASE}/admin/users`;
 
 function adminWriteHeaders(): Record<string, string> {
   const headers: Record<string, string> = {

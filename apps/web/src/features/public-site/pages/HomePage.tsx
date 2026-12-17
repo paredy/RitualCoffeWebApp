@@ -1,16 +1,18 @@
 import { Link } from 'react-router';
 import { Button } from '../../../shared/ui';
-import { useMenuProducts } from '../../menu/api/menuApi';
+import { usePublicMenu } from '../../menu/hooks/usePublicMenu';
 import { ProductCard } from '../../menu/components/ProductCard';
 import { ProductDetailDialog } from '../../menu/components/ProductDetailDialog';
 import { useState } from 'react';
-import type { Product } from '../../menu/types/menu';
+import type { PublicMenuProduct } from '../../menu/types/publicMenu';
 import { Sparkles, ArrowRight, Award, Compass, Flame, Droplets } from 'lucide-react';
 import { ChemexHeroIllustration } from '../components/ChemexHeroIllustration';
 
 export function HomePage() {
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const { products } = useMenuProducts();
+  const isTemporaryBuild = import.meta.env.MODE === 'cpanel-temporary';
+  const [selectedProduct, setSelectedProduct] = useState<PublicMenuProduct | null>(null);
+  const { state, reload } = usePublicMenu({ enabled: !isTemporaryBuild });
+  const products = state.status === 'ready' ? state.data.products : [];
   const featuredProducts = products.slice(0, 3);
 
   return (
@@ -129,6 +131,7 @@ export function HomePage() {
         </div>
       </section>
 
+      {!isTemporaryBuild && <>
       {/* Featured Menu Highlights */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
@@ -147,6 +150,9 @@ export function HomePage() {
           </Link>
         </div>
 
+        {state.status === 'loading' && <p role="status" className="text-sm text-sage">Cargando la carta...</p>}
+        {state.status === 'error' && <div className="space-y-3"><p role="alert" className="text-sm text-forest">{state.message}</p><Button type="button" variant="outline" onClick={reload}>Reintentar</Button></div>}
+        {state.status === 'ready' && featuredProducts.length === 0 && <p role="status" className="text-sm text-sage">Pronto compartiremos los productos de nuestra carta.</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {featuredProducts.map((product) => (
             <ProductCard
@@ -157,6 +163,7 @@ export function HomePage() {
           ))}
         </div>
       </section>
+      </>}
 
       {/* Workshops & Experiences Teaser */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
