@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react';
 import type { Product, MenuCategory } from '../../menu/types/menu';
-import { INITIAL_PRODUCTS } from '../../menu/data/mockMenu';
 import {
-  useMenuProducts,
+  useBaristaProducts,
   createProduct,
   updateProduct,
   deleteProduct,
   toggleProductAvailability,
 } from '../../menu/api/menuApi';
 import { Button, Modal, AdaptiveDialog, MethodIcon } from '../../../shared/ui';
+import { SyrupsPanel } from '../components/SyrupsPanel';
 import { Plus, Search, Edit2, Trash2, AlertTriangle, Coffee, Sparkles, Upload, X, Ban } from 'lucide-react';
 
 const EXTRACTION_METHODS = [
@@ -23,16 +23,14 @@ const EXTRACTION_METHODS = [
 ];
 
 export function BaristaMenuPage() {
-  const { products: apiProducts, refetch } = useMenuProducts();
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const { products: apiProducts, refetch } = useBaristaProducts();
+  const [products, setProducts] = useState<Product[]>([]);
 
   useEffect(() => {
-    if (apiProducts && apiProducts.length > 0) {
-      setProducts(apiProducts);
-    }
+    setProducts(apiProducts);
   }, [apiProducts]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterCategory, setFilterCategory] = useState<MenuCategory | 'todos'>('todos');
+  const [filterCategory, setFilterCategory] = useState<MenuCategory | 'todos' | 'jarabes'>('todos');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Modal states
@@ -73,7 +71,9 @@ export function BaristaMenuPage() {
   // Open modal to add
   const handleOpenAdd = () => {
     const initialCat: MenuCategory =
-      filterCategory === 'todos' ? 'espresso' : filterCategory;
+      filterCategory === 'todos' || filterCategory === 'jarabes'
+        ? 'espresso'
+        : filterCategory;
     const isCoffeeCat =
       initialCat === 'espresso' || initialCat === 'filtrados' || initialCat === 'en-grano';
     setEditingProduct(null);
@@ -107,7 +107,15 @@ export function BaristaMenuPage() {
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedPrice = parseFloat(priceInput);
-    if (!formData.name?.trim() || isNaN(parsedPrice) || parsedPrice < 0) return;
+    if (!formData.name?.trim()) return;
+    if (isNaN(parsedPrice) || parsedPrice <= 0) {
+      setFormError('El precio debe ser mayor a $0.00.');
+      return;
+    }
+    if (parsedPrice > 200) {
+      setFormError('El precio no puede superar $200.00 USD. Verifica posibles errores de tipeo.');
+      return;
+    }
 
     const payloadToSave: Partial<Product> = {
       ...formData,
@@ -177,26 +185,32 @@ export function BaristaMenuPage() {
     <div className="space-y-4">
       {/* Top Bar: Search & Add Product Button */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cream/40" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar por nombre, origen o método..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-forest/50 border border-forest-light focus:border-gold focus:outline-none text-xs sm:text-sm text-cream placeholder:text-cream/40"
-          />
-        </div>
+        {filterCategory !== 'jarabes' ? (
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cream/40" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por nombre, origen o método..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl bg-forest/50 border border-forest-light focus:border-gold focus:outline-none text-xs sm:text-sm text-cream placeholder:text-cream/40"
+            />
+          </div>
+        ) : (
+          <div />
+        )}
 
-        <Button
-          variant="gold"
-          size="md"
-          leftIcon={<Plus className="w-4 h-4" />}
-          onClick={handleOpenAdd}
-          className="shrink-0"
-        >
-          Agregar Nuevo Producto
-        </Button>
+        {filterCategory !== 'jarabes' && (
+          <Button
+            variant="gold"
+            size="md"
+            leftIcon={<Plus className="w-4 h-4" />}
+            onClick={handleOpenAdd}
+            className="shrink-0"
+          >
+            Agregar Nuevo Producto
+          </Button>
+        )}
       </div>
 
       {/* Category Tabs */}
@@ -209,20 +223,27 @@ export function BaristaMenuPage() {
           { id: 'cocteles', label: 'Cócteles con Café' },
           { id: 'pasteleria', label: 'Sal y Dulce' },
           { id: 'en-grano', label: 'Café en Grano' },
+          { id: 'jarabes', label: 'Jarabes Monin' },
         ].map((cat) => (
           <button
             key={cat.id}
             type="button"
-            onClick={() => setFilterCategory(cat.id as any)}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${filterCategory === cat.id
+            onClick={() => setFilterCategory(cat.id as MenuCategory | 'todos' | 'jarabes')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              filterCategory === cat.id
                 ? 'bg-gold text-forest font-bold shadow-xs'
                 : 'bg-forest/60 text-cream/75 hover:bg-forest-light border border-forest-light'
-              }`}
+            }`}
           >
             {cat.label}
           </button>
         ))}
       </div>
+
+      {filterCategory === 'jarabes' ? (
+        <SyrupsPanel />
+      ) : (
+        <>
 
       {/* Mobile Cards List (no horizontal scroll) */}
       <div className="md:hidden space-y-3">
@@ -436,6 +457,8 @@ export function BaristaMenuPage() {
           </table>
         </div>
       </div>
+        </>
+      )}
 
       {/* Add / Edit Product Dialog (BottomSheet on mobile, Modal on desktop) */}
       <AdaptiveDialog

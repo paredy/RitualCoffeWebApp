@@ -24,7 +24,7 @@ export function BaristaLayout() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#051c16] text-cream">
+    <div className="min-h-screen flex flex-col bg-[#051c16] text-cream overflow-x-hidden">
       {/* Barista Header Bar */}
       <header className="sticky top-0 z-40 bg-forest border-b border-forest-light shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -37,7 +37,7 @@ export function BaristaLayout() {
                   <img
                     src={logoImg}
                     alt="Ritual Coffee Lab Logo"
-                    className="w-full h-full object-cover object-center scale-[1.45]"
+                    className="w-full h-full object-contain p-1"
                   />
                 </div>
                 <div>
@@ -61,8 +61,8 @@ export function BaristaLayout() {
                     key={item.to}
                     to={item.to}
                     className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all ${isActive
-                        ? 'bg-gold text-forest shadow-xs'
-                        : 'text-cream/80 hover:text-cream hover:bg-forest-light'
+                      ? 'bg-gold text-forest shadow-xs'
+                      : 'text-cream/80 hover:text-cream hover:bg-forest-light'
                       }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -115,7 +115,7 @@ export function BaristaLayout() {
       </header>
 
       {/* Main Barista workspace */}
-      <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 min-w-0 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8">
         <Outlet />
       </main>
     </div>

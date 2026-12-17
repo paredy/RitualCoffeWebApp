@@ -65,6 +65,10 @@ export const schemaStatements = [
     'audit_logs',
     `id ${id} PRIMARY KEY, actorUserId ${id} NULL, action VARCHAR(255) NOT NULL, entityType VARCHAR(255) NOT NULL, entityId ${id} NULL, changes JSON NULL, metadata JSON NULL, createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), FOREIGN KEY(actorUserId) REFERENCES users(id), INDEX(createdAt), INDEX(entityType,entityId), INDEX(actorUserId)`,
   ),
+  table(
+    'syrups',
+    `id ${id} PRIMARY KEY, name VARCHAR(80) NOT NULL UNIQUE, price ${money} NOT NULL DEFAULT 0.75 CHECK(price>=0), isAvailable BOOLEAN NOT NULL DEFAULT 1 CHECK(isAvailable IN (0,1)), sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, ${timestamps}, INDEX(isAvailable,sortOrder)`,
+  ),
 ];
 export const applicationTables = [
   'users',
@@ -73,6 +77,7 @@ export const applicationTables = [
   'product_variants',
   'product_extras',
   'coffee_types',
+  'syrups',
   'orders',
   'order_items',
   'order_item_extras',

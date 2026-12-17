@@ -13,6 +13,7 @@ import { InvoicesModule } from './invoices/invoices.module.js';
 import { AuditLogsModule } from './audit-logs/audit-logs.module.js';
 import { CoffeeTypesModule } from './coffee-types/coffee-types.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { SyrupsModule } from './syrups/syrups.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { AuthModule } from './auth/auth.module.js';
     AuditLogsModule,
     CoffeeTypesModule,
     AuthModule,
+    SyrupsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

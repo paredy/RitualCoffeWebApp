@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { MenuCategory, Product } from '../types/menu';
-import { INITIAL_PRODUCTS } from '../data/mockMenu';
 import { getCsrfToken } from '../../auth/api/authApi';
 import { API_BASE } from '../../../shared/api/config';
 
@@ -82,8 +81,8 @@ export async function fetchPublicProducts(limit = 50): Promise<Product[]> {
     throw new Error(`Error al consultar productos: ${response.status} ${response.statusText}`);
   }
   const json = (await response.json()) as ApiProductListResponse;
-  if (!json || !Array.isArray(json.data) || json.data.length === 0) {
-    throw new Error('No se encontraron productos en el servidor');
+  if (!json || !Array.isArray(json.data)) {
+    throw new Error('Respuesta de productos inválida');
   }
 
   const allApiProducts = [...json.data];
@@ -101,6 +100,21 @@ export async function fetchPublicProducts(limit = 50): Promise<Product[]> {
   }
 
   return allApiProducts.map(mapApiProductToProduct);
+}
+
+export async function fetchBaristaProducts(): Promise<Product[]> {
+  const response = await fetch(`${API_BASE}/barista/products`, {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new Error(`Error al consultar productos de barra: ${response.status} ${response.statusText}`);
+  }
+  const json = (await response.json()) as { data?: ApiProduct[] };
+  if (!json || !Array.isArray(json.data)) {
+    throw new Error('Respuesta de productos inválida');
+  }
+  return json.data.map(mapApiProductToProduct);
 }
 
 export async function createProduct(payload: Partial<Product>): Promise<Product> {
@@ -205,7 +219,7 @@ export async function deleteProduct(id: string): Promise<boolean> {
 }
 
 export function useMenuProducts() {
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isFromApi, setIsFromApi] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -218,8 +232,7 @@ export function useMenuProducts() {
       setIsFromApi(true);
       setError(null);
     } catch (err) {
-      console.warn('API de productos no disponible, utilizando datos de respaldo locales:', err);
-      setProducts(INITIAL_PRODUCTS);
+      setProducts([]);
       setIsFromApi(false);
       setError(err instanceof Error ? err.message : 'Error desconocido');
     } finally {
@@ -235,6 +248,37 @@ export function useMenuProducts() {
     products,
     isLoading,
     isFromApi,
+    error,
+    refetch: loadProducts,
+  };
+}
+
+export function useBaristaProducts() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadProducts = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await fetchBaristaProducts();
+      setProducts(data);
+      setError(null);
+    } catch (err) {
+      setProducts([]);
+      setError(err instanceof Error ? err.message : 'Error desconocido');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
+
+  return {
+    products,
+    isLoading,
     error,
     refetch: loadProducts,
   };
