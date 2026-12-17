@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router';
-import { Menu, X, Clock, MapPin, Sparkles } from 'lucide-react';
+import { Menu, X, Clock, MapPin } from 'lucide-react';
 import { Button, WhatsAppIcon, InstagramIcon } from '../../shared/ui';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 import devBricksLogo from '../../assets/devbricks-logo.png';
@@ -36,7 +36,7 @@ export function PublicLayout() {
                 <img
                   src={logoImg}
                   alt="Ritual Coffee Lab Logo"
-                  className="w-full h-full object-cover object-center scale-[1.45] group-hover:scale-[1.5] transition-transform duration-300"
+                  className="w-full h-full object-contain p-0.5 transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
             </Link>
@@ -67,15 +67,6 @@ export function PublicLayout() {
               })}
             </nav>
 
-            {/* Right actions: Menu Button */}
-            <div className="hidden sm:flex items-center gap-2.5">
-              <Link to="/menu">
-                <Button variant="gold" size="sm" rightIcon={<Sparkles className="w-3.5 h-3.5" />}>
-                  Ver Carta
-                </Button>
-              </Link>
-            </div>
-
             {/* Mobile menu trigger */}
             <div className="flex items-center gap-2 lg:hidden">
               <Link to="/menu" className="sm:hidden">
@@ -104,7 +95,7 @@ export function PublicLayout() {
               <img
                 src={logoImg}
                 alt="Ritual Coffee Lab Logo"
-                className="w-full h-full object-cover object-center scale-[1.45]"
+                className="w-full h-full object-contain p-1.5"
               />
             </div>
             <button
@@ -184,7 +175,7 @@ export function PublicLayout() {
                   <img
                     src={logoImg}
                     alt="Ritual Coffee Lab Logo"
-                    className="w-full h-full object-cover object-center scale-[1.45]"
+                    className="w-full h-full object-contain p-1.5"
                   />
                 </div>
                 <span className="font-serif text-2xl font-bold tracking-tight text-cream">

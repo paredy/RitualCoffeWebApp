@@ -37,7 +37,7 @@ export function BaristaLayout() {
                   <img
                     src={logoImg}
                     alt="Ritual Coffee Lab Logo"
-                    className="w-full h-full object-cover object-center scale-[1.45]"
+                    className="w-full h-full object-contain p-1"
                   />
                 </div>
                 <div>
@@ -61,8 +61,8 @@ export function BaristaLayout() {
                     key={item.to}
                     to={item.to}
                     className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all ${isActive
-                        ? 'bg-gold text-forest shadow-xs'
-                        : 'text-cream/80 hover:text-cream hover:bg-forest-light'
+                      ? 'bg-gold text-forest shadow-xs'
+                      : 'text-cream/80 hover:text-cream hover:bg-forest-light'
                       }`}
                   >
                     <Icon className="w-4 h-4" />
