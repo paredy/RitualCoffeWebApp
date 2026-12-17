@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { MONIN_SYRUP_FLAVORS } from "../data/mockMenu";
+import { useEffect, useState } from "react";
+import { fetchPublicSyrups, type SyrupItem } from "../api/syrupsApi";
 import { usePublicMenu } from "../hooks/usePublicMenu";
 import { menuCategories } from "../utils/publicMenuPresentation";
 import { ProductCard } from "../components/ProductCard";
@@ -50,6 +50,19 @@ function LiveMenuPage() {
     null,
   );
   const [isMoninModalOpen, setIsMoninModalOpen] = useState(false);
+  const [syrupPrice, setSyrupPrice] = useState("0.75");
+  const [syrupFlavors, setSyrupFlavors] = useState<SyrupItem[]>([]);
+
+  useEffect(() => {
+    fetchPublicSyrups()
+      .then((res) => {
+        setSyrupFlavors(res.flavors);
+        setSyrupPrice(res.price);
+      })
+      .catch(() => {
+        setSyrupFlavors([]);
+      });
+  }, []);
   const activeCategoryId = categories.some(
     (category) => category.id === selectedCategory,
   )
@@ -89,7 +102,7 @@ function LiveMenuPage() {
   }
 
   return (
-    <div className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+    <div className="w-full min-w-0 py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
       <div className="text-center max-w-3xl mx-auto">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 text-forest border border-gold/40 text-xs font-semibold uppercase tracking-wider mb-3">
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -153,11 +166,7 @@ function LiveMenuPage() {
                 onClick={() => setIsMoninModalOpen(true)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest text-cream text-xs font-semibold"
               >
-                <Sparkles
-                  className="w-3.5 h-3.5 text-gold"
-                  aria-hidden="true"
-                />
-                Jarabes Monin (+ $0.75)
+                Jarabes Monin (+ ${syrupPrice})
               </button>
               <button
                 type="button"
@@ -285,27 +294,27 @@ function LiveMenuPage() {
       >
         <div className="space-y-5">
           <div className="text-center sm:text-left space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-gold text-xs font-semibold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Personalización Gourmet</span>
-            </div>
+            <span className="text-gold text-xs font-semibold uppercase tracking-wider block">
+              Personalización Gourmet
+            </span>
             <h3 className="font-serif text-2xl font-bold text-forest">
-              Jarabes Gourmet MONIN (+ $0.75)
+              Jarabes Gourmet MONIN (+ ${syrupPrice})
             </h3>
             <p className="text-xs sm:text-sm text-sage leading-relaxed">
               Información general de barra. Dale un toque exclusivo a tu
               capuccino, latte, frozen o soda italiana con cualquiera de
-              nuestros 17 sabores disponibles en barra:
+              nuestros {syrupFlavors.length} sabores disponibles en barra:
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2 pt-1">
-            {MONIN_SYRUP_FLAVORS.map((flavor) => (
+            {syrupFlavors.map((flavor) => (
               <span
-                key={flavor}
+                key={flavor.id}
                 className="px-3 py-1.5 rounded-full text-xs font-medium bg-cream-light text-forest border border-cream-dark shadow-2xs"
               >
-                {flavor}
+                {flavor.name}
+                {flavor.price !== syrupPrice ? ` ($${flavor.price})` : ""}
               </span>
             ))}
           </div>
