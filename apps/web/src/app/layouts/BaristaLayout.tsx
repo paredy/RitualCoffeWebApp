@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { ClipboardList, PlusCircle, UtensilsCrossed, LogOut, Users, Coffee } from 'lucide-react';
+import { ClipboardList, PlusCircle, UtensilsCrossed, LogOut, Users, Coffee, LayoutGrid } from 'lucide-react';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 import { useAuth } from '../../features/auth/context/AuthContext';
 
@@ -17,6 +17,7 @@ export function BaristaLayout() {
     { to: '/barista/orders', label: 'Órdenes', icon: ClipboardList },
     { to: '/barista/pos', label: 'Tomar Orden', icon: PlusCircle },
     { to: '/barista/menu', label: 'Menú', icon: UtensilsCrossed },
+    { to: '/barista/tables', label: 'Mesas', icon: LayoutGrid },
     { to: '/barista/coffee-types', label: 'Tipos de café', icon: Coffee },
     ...(user?.role === 'admin'
       ? [{ to: '/barista/users', label: 'Personal', icon: Users }]
@@ -94,7 +95,7 @@ export function BaristaLayout() {
           </div>
 
           {/* Mobile subnavigation bar */}
-          <div className="flex lg:hidden items-center justify-around py-2 border-t border-forest-light">
+          <div className="flex lg:hidden items-center justify-between gap-1 overflow-x-auto py-2 border-t border-forest-light">
             {baristaNav.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.to || (item.to === '/barista/orders' && location.pathname === '/barista');
@@ -102,7 +103,7 @@ export function BaristaLayout() {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className={`flex flex-col items-center py-1 px-1.5 rounded-lg text-[10px] font-medium ${isActive ? 'text-gold' : 'text-cream/60'
+                  className={`flex flex-col items-center shrink-0 py-1 px-2 rounded-lg text-[10px] font-medium whitespace-nowrap ${isActive ? 'text-gold' : 'text-cream/60'
                     }`}
                 >
                   <Icon className="w-4 h-4 mb-0.5" />

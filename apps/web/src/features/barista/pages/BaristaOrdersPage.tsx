@@ -256,7 +256,7 @@ export function BaristaOrdersPage() {
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
-                    {order.status === 'delivered' && (
+                    {(order.status === 'pending' || order.status === 'delivered') && (
                       <Button
                         type="button"
                         variant="outline"
