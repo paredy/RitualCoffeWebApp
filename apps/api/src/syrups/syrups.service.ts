@@ -11,6 +11,7 @@ import {
   SqlDatabase,
 } from '../database/sql/database.js';
 import type { CreateSyrupDto, UpdateSyrupDto } from './dto/syrup.dto.js';
+import { ensureDefaultSyrupsSeeded } from './default-syrups.js';
 
 export interface SyrupView {
   id: string;
@@ -28,26 +29,6 @@ interface SyrupRow {
   sortOrder: number | bigint;
 }
 
-const DEFAULT_MONIN_SYRUPS = [
-  'Almendra',
-  'Macadamia',
-  'Caramelo',
-  'Caramelo Salado',
-  'Crema Irlandesa',
-  'Pistacho',
-  'Rosas',
-  'Avellana',
-  'Vainilla Francesa',
-  'Marshmallows Tostados',
-  'Spicy Honey',
-  'Calabaza',
-  'Mojito',
-  'Flor de Sauco',
-  'Amaretto',
-  'Coco',
-  'Durazno',
-];
-
 function toSyrupView(row: SyrupRow): SyrupView {
   return {
     id: row.id,
@@ -63,17 +44,7 @@ export class SyrupsService {
   constructor(@Inject(SqlDatabase) private readonly db: SqlDatabase) {}
 
   private async ensureSeededIfEmpty(): Promise<void> {
-    const countRows = await this.db.query<{ total: number | bigint }>(
-      'SELECT COUNT(*) AS total FROM syrups',
-    );
-    if (Number(countRows[0]?.total ?? 0) > 0) return;
-
-    for (let i = 0; i < DEFAULT_MONIN_SYRUPS.length; i++) {
-      await this.db.execute(
-        'INSERT IGNORE INTO syrups (id, name, price, isAvailable, sortOrder) VALUES (?, ?, ?, 1, ?)',
-        [newId(), DEFAULT_MONIN_SYRUPS[i], '0.75', i + 1],
-      );
-    }
+    await ensureDefaultSyrupsSeeded(this.db);
   }
 
   async listPublic(): Promise<{ data: { price: string; flavors: SyrupView[] } }> {
