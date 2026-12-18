@@ -1,4 +1,5 @@
 import { getCsrfToken } from '../../auth/api/authApi';
+import { API_BASE } from '../../../shared/api/config';
 
 export interface SyrupItem {
   id: string;
@@ -34,7 +35,7 @@ async function parseError(response: Response, fallback: string): Promise<string>
 }
 
 export async function fetchPublicSyrups(): Promise<PublicSyrupsResponse> {
-  const response = await fetch('/api/v1/menu/syrups', { cache: 'no-store' });
+  const response = await fetch(`${API_BASE}/menu/syrups`, { cache: 'no-store' });
   if (!response.ok) {
     throw new Error('No se pudieron cargar los jarabes');
   }
@@ -43,7 +44,7 @@ export async function fetchPublicSyrups(): Promise<PublicSyrupsResponse> {
 }
 
 export async function fetchBaristaSyrups(): Promise<SyrupItem[]> {
-  const response = await fetch('/api/v1/barista/syrups', {
+  const response = await fetch(`${API_BASE}/barista/syrups`, {
     credentials: 'include',
     cache: 'no-store',
   });
@@ -59,7 +60,7 @@ export async function createSyrup(input: {
   price: number;
   isAvailable?: boolean;
 }): Promise<SyrupItem> {
-  const response = await fetch('/api/v1/barista/syrups', {
+  const response = await fetch(`${API_BASE}/barista/syrups`, {
     method: 'POST',
     credentials: 'include',
     headers: baristaWriteHeaders(true),
@@ -76,7 +77,7 @@ export async function updateSyrup(
   id: string,
   input: { name?: string; price?: number; isAvailable?: boolean },
 ): Promise<SyrupItem> {
-  const response = await fetch(`/api/v1/barista/syrups/${encodeURIComponent(id)}`, {
+  const response = await fetch(`${API_BASE}/barista/syrups/${encodeURIComponent(id)}`, {
     method: 'PUT',
     credentials: 'include',
     headers: baristaWriteHeaders(true),
@@ -90,7 +91,7 @@ export async function updateSyrup(
 }
 
 export async function updateAllSyrupsPrice(price: number): Promise<SyrupItem[]> {
-  const response = await fetch('/api/v1/barista/syrups/price', {
+  const response = await fetch(`${API_BASE}/barista/syrups/price`, {
     method: 'PATCH',
     credentials: 'include',
     headers: baristaWriteHeaders(true),
@@ -104,7 +105,7 @@ export async function updateAllSyrupsPrice(price: number): Promise<SyrupItem[]> 
 }
 
 export async function deleteSyrup(id: string): Promise<void> {
-  const response = await fetch(`/api/v1/barista/syrups/${encodeURIComponent(id)}`, {
+  const response = await fetch(`${API_BASE}/barista/syrups/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     credentials: 'include',
     headers: baristaWriteHeaders(false),
