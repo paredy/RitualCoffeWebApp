@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router';
-import { Menu, X, Clock, MapPin, Sparkles } from 'lucide-react';
+import { Menu, X, Clock, MapPin } from 'lucide-react';
 import { Button, WhatsAppIcon, InstagramIcon } from '../../shared/ui';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
+import devBricksLogo from '../../assets/devbricks-logo.png';
 
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -23,7 +24,7 @@ export function PublicLayout() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-cream text-forest font-sans selection:bg-gold selection:text-forest">
+    <div className="min-h-screen flex flex-col bg-cream text-forest font-sans selection:bg-gold selection:text-forest overflow-x-hidden">
       {/* Top Banner & Header */}
       <header className="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-cream-dark/80 transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -35,7 +36,7 @@ export function PublicLayout() {
                 <img
                   src={logoImg}
                   alt="Ritual Coffee Lab Logo"
-                  className="w-full h-full object-cover object-center scale-[1.45] group-hover:scale-[1.5] transition-transform duration-300"
+                  className="w-full h-full object-contain p-0.5 transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
             </Link>
@@ -66,15 +67,6 @@ export function PublicLayout() {
               })}
             </nav>
 
-            {/* Right actions: Menu Button */}
-            <div className="hidden sm:flex items-center gap-2.5">
-              <Link to="/menu">
-                <Button variant="gold" size="sm" rightIcon={<Sparkles className="w-3.5 h-3.5" />}>
-                  Ver Carta
-                </Button>
-              </Link>
-            </div>
-
             {/* Mobile menu trigger */}
             <div className="flex items-center gap-2 lg:hidden">
               <Link to="/menu" className="sm:hidden">
@@ -103,7 +95,7 @@ export function PublicLayout() {
               <img
                 src={logoImg}
                 alt="Ritual Coffee Lab Logo"
-                className="w-full h-full object-cover object-center scale-[1.45]"
+                className="w-full h-full object-contain p-1.5"
               />
             </div>
             <button
@@ -168,7 +160,7 @@ export function PublicLayout() {
       )}
 
       {/* Main Page Content */}
-      <main className="flex-1">
+      <main className="flex-1 w-full min-w-0">
         <Outlet />
       </main>
 
@@ -183,7 +175,7 @@ export function PublicLayout() {
                   <img
                     src={logoImg}
                     alt="Ritual Coffee Lab Logo"
-                    className="w-full h-full object-cover object-center scale-[1.45]"
+                    className="w-full h-full object-contain p-1.5"
                   />
                 </div>
                 <span className="font-serif text-2xl font-bold tracking-tight text-cream">
@@ -193,9 +185,6 @@ export function PublicLayout() {
               <p className="text-cream/80 text-sm max-w-md leading-relaxed">
                 Honramos cada grano desde su origen. Un espacio dedicado a la ciencia, el arte del tostado y el ritual de una taza de café perfecta.
               </p>
-              <div className="text-xs text-gold/80 font-mono pt-2">
-                PWA Habilitada · Consulta nuestro menú sin conexión
-              </div>
             </div>
 
             {/* Col 2: Enlaces Rápidos */}
@@ -207,7 +196,6 @@ export function PublicLayout() {
                 <li><Link to="/talleres" className="hover:text-gold transition-colors">Talleres & Catas</Link></li>
                 <li><Link to="/menu" className="hover:text-gold transition-colors">Menú de Temporada</Link></li>
                 <li><Link to="/visitanos" className="hover:text-gold transition-colors">Horarios y Ubicación</Link></li>
-                {!isTemporaryBuild && (<li><Link to="/login" className="hover:text-gold transition-colors">Iniciar Sesión</Link></li>)}
               </ul>
             </div>
 
@@ -247,12 +235,23 @@ export function PublicLayout() {
             </div>
           </div>
 
-          <div className="border-t border-forest-light mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-cream/50 gap-4">
+          <div className="border-t border-forest-light mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-cream/55 gap-4 text-center sm:text-left">
             <p>© {new Date().getFullYear()} Ritual Coffee Lab. Todos los derechos reservados.</p>
-            <div className="flex gap-4">
-              {!isTemporaryBuild && (<Link to="/barista" className="hover:text-gold transition-colors">Portal Baristas</Link>)}
-              <span>·</span>
-              <span className="text-gold/70">Diseño fiel a Figma</span>
+            <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
+              <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-3">
+                <span className="text-cream/70">Desarrollado por:</span>
+                <img
+                  src={devBricksLogo}
+                  alt="DevBricks"
+                  className="h-20 sm:h-24 w-auto object-contain"
+                />
+              </div>
+              {!isTemporaryBuild && (
+                <>
+                  <span className="hidden sm:inline text-cream/30">·</span>
+                  <Link to="/barista" className="hover:text-gold transition-colors">Portal Baristas</Link>
+                </>
+              )}
             </div>
           </div>
         </div>

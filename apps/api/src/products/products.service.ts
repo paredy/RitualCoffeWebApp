@@ -133,6 +133,16 @@ export class ProductsService {
       };
     });
   }
+  async listBarista(): Promise<{ data: PublicProductResponseDto[] }> {
+    return this.db.transaction(async (db) => {
+      const rows = await db.query<ProductRow>(
+        `${select} ${join} WHERE p.isArchived=0 ORDER BY c.sortOrder,p.sortOrder,p.id`,
+      );
+      return {
+        data: await Promise.all(rows.map((row) => this.view(row, db))),
+      };
+    });
+  }
   async findPublicBySlug(slug: string) {
     const [row] = await this.db.query<ProductRow>(
       `${select} ${join} WHERE ${publicWhere} AND p.slug=?`,

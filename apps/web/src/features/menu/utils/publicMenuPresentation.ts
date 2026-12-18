@@ -12,8 +12,9 @@ export function formatMenuMoney(amount: string): string {
 export function productPriceLabel(product: PublicMenuProduct): string {
   if (product.pricingType === "fixed" && product.price !== null)
     return formatMenuMoney(product.price);
-  if (product.variants.length === 0) return "Precio no disponible";
-  const lowest = product.variants.reduce((best, option) =>
+  const variants = product.variants ?? [];
+  if (variants.length === 0) return "Precio no disponible";
+  const lowest = variants.reduce((best, option) =>
     BigInt(option.price.replace(".", "")) < BigInt(best.price.replace(".", ""))
       ? option
       : best,
