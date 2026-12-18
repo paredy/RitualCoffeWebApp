@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { fetchPublicSyrups, type SyrupItem } from "../api/syrupsApi";
 import { usePublicMenu } from "../hooks/usePublicMenu";
 import { menuCategories } from "../utils/publicMenuPresentation";
@@ -50,19 +50,36 @@ function LiveMenuPage() {
     null,
   );
   const [isMoninModalOpen, setIsMoninModalOpen] = useState(false);
-  const [syrupPrice, setSyrupPrice] = useState("0.75");
   const [syrupFlavors, setSyrupFlavors] = useState<SyrupItem[]>([]);
+  const [syrupsLoading, setSyrupsLoading] = useState(false);
+  const [syrupsError, setSyrupsError] = useState<string | null>(null);
+
+  const loadSyrups = useCallback(async () => {
+    setSyrupsLoading(true);
+    setSyrupsError(null);
+    try {
+      const res = await fetchPublicSyrups();
+      setSyrupFlavors(res.flavors);
+    } catch {
+      setSyrupsError("No se pudieron cargar los jarabes desde el servidor.");
+      setSyrupFlavors([]);
+    } finally {
+      setSyrupsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchPublicSyrups()
-      .then((res) => {
-        setSyrupFlavors(res.flavors);
-        setSyrupPrice(res.price);
-      })
-      .catch(() => {
-        setSyrupFlavors([]);
-      });
-  }, []);
+    void loadSyrups();
+  }, [loadSyrups]);
+
+  const syrupsByPrice = Object.entries(
+    syrupFlavors.reduce<Record<string, SyrupItem[]>>((acc, item) => {
+      const key = item.price;
+      if (!acc[key]) acc[key] = [];
+      acc[key].push(item);
+      return acc;
+    }, {}),
+  ).sort(([priceA], [priceB]) => Number(priceA) - Number(priceB));
   const activeCategoryId = categories.some(
     (category) => category.id === selectedCategory,
   )
@@ -163,15 +180,21 @@ function LiveMenuPage() {
             <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 w-full md:w-auto">
               <button
                 type="button"
-                onClick={() => setIsMoninModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest text-cream text-xs font-semibold"
+                onClick={() => {
+                  setIsMoninModalOpen(true);
+                  void loadSyrups();
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest text-cream text-xs font-semibold cursor-pointer"
               >
-                Jarabes Monin (+ ${syrupPrice})
+                Jarabes Monin
               </button>
               <button
                 type="button"
-                onClick={reload}
-                className="inline-flex items-center gap-1.5 text-xs text-forest underline"
+                onClick={() => {
+                  reload();
+                  void loadSyrups();
+                }}
+                className="inline-flex items-center gap-1.5 text-xs text-forest underline cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 Actualizar carta
@@ -298,7 +321,7 @@ function LiveMenuPage() {
               Personalización Gourmet
             </span>
             <h3 className="font-serif text-2xl font-bold text-forest">
-              Jarabes Gourmet MONIN (+ ${syrupPrice})
+              Jarabes Gourmet MONIN
             </h3>
             <p className="text-xs sm:text-sm text-sage leading-relaxed">
               Información general de barra. Dale un toque exclusivo a tu
@@ -307,17 +330,55 @@ function LiveMenuPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            {syrupFlavors.map((flavor) => (
-              <span
-                key={flavor.id}
-                className="px-3 py-1.5 rounded-full text-xs font-medium bg-cream-light text-forest border border-cream-dark shadow-2xs"
+          {syrupsLoading ? (
+            <div className="flex items-center justify-center gap-2 py-6 text-xs text-sage">
+              <Loader2 className="w-4 h-4 animate-spin text-gold" />
+              <span>Cargando jarabes disponibles...</span>
+            </div>
+          ) : syrupsError ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4 text-center space-y-2">
+              <p className="text-xs text-red-700">{syrupsError}</p>
+              <button
+                type="button"
+                onClick={() => void loadSyrups()}
+                className="px-3.5 py-1.5 rounded-full bg-forest text-cream text-xs font-semibold cursor-pointer"
               >
-                {flavor.name}
-                {flavor.price !== syrupPrice ? ` ($${flavor.price})` : ""}
-              </span>
-            ))}
-          </div>
+                Reintentar
+              </button>
+            </div>
+          ) : syrupsByPrice.length === 0 ? (
+            <p className="text-xs text-sage text-center py-4">
+              No hay jarabes disponibles en este momento.
+            </p>
+          ) : (
+            <div className="space-y-4 pt-1 max-h-72 overflow-y-auto pr-1">
+              {syrupsByPrice.map(([price, flavors]) => (
+                <div
+                  key={price}
+                  className="rounded-2xl bg-cream-light/70 border border-cream-dark p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between border-b border-cream-dark pb-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-sage">
+                      Adicional por bebida
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-forest text-gold text-xs font-bold font-mono">
+                      + ${price} USD
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {flavors.map((flavor) => (
+                      <span
+                        key={flavor.id}
+                        className="px-3 py-1.5 rounded-full text-xs font-medium bg-white text-forest border border-cream-dark shadow-2xs"
+                      >
+                        {flavor.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="pt-3 border-t border-cream-dark flex justify-end">
             <button
