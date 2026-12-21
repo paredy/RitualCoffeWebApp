@@ -12,6 +12,7 @@ export interface PublicMenuProduct {
   slug: string;
   description: string;
   category: Pick<PublicMenuCategory, "id" | "name" | "slug">;
+  categories?: Array<Pick<PublicMenuCategory, "id" | "name" | "slug">>;
   pricingType: "fixed" | "variant";
   price: string | null;
   currency: "USD";

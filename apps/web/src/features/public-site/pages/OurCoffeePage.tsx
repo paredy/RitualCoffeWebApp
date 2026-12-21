@@ -70,7 +70,7 @@ export function OurCoffeePage() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (import.meta.env.MODE === 'cpanel-temporary') return;
+    if (import.meta.env.MODE.includes('temporary')) return;
     const controller = new AbortController();
     void fetchCoffeeTypes(controller.signal).then(
       (data) => { if (!controller.signal.aborted) setState({ status: 'success', data }); },
@@ -104,7 +104,7 @@ export function OurCoffeePage() {
         </p>
       </div>
 
-      {import.meta.env.MODE === 'cpanel-temporary' ? (
+      {import.meta.env.MODE.includes('temporary') ? (
         <section aria-label="Nuestros origenes" className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <article className="rounded-3xl border border-cream-dark bg-cream-light p-7 text-center">
             <MapPin className="mx-auto h-7 w-7 text-gold" aria-hidden="true" />

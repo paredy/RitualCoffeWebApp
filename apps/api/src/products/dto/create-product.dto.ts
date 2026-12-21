@@ -1,10 +1,14 @@
 import {
   IsArray,
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsBoolean,
   IsNumber,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -14,8 +18,17 @@ export class CreateProductDto {
   @MinLength(2)
   name!: string;
 
+  @IsOptional()
   @IsString()
-  category!: string;
+  category?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  categoryIds?: string[];
 
   @IsNumber()
   @Min(0.01, { message: 'El precio debe ser mayor a $0.00' })
@@ -62,5 +75,6 @@ export class CreateProductDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(3_600_000)
   imageUrl?: string;
 }

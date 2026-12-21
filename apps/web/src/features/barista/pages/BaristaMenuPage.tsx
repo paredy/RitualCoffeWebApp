@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { Product, MenuCategory } from '../../menu/types/menu';
+import { fetchBaristaCategories, type BaristaCategory } from '../../categories/api/categoriesApi';
 import {
   useBaristaProducts,
   createProduct,
@@ -22,16 +23,65 @@ const EXTRACTION_METHODS = [
   { id: 'Sifón Japonés', label: 'Sifón Japonés', key: 'siphon' },
 ];
 
+async function compressProductImage(file: File): Promise<string> {
+  const maxInputBytes = 20 * 1024 * 1024;
+  const maxOutputBytes = 2.5 * 1024 * 1024;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Usa una imagen JPEG, PNG o WebP.');
+  }
+  if (file.size > maxInputBytes) throw new Error('La imagen original no puede superar 20 MB.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxDimension = Math.max(bitmap.width, bitmap.height);
+    if (maxDimension <= 1800 && file.size <= maxOutputBytes) {
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('No se pudo leer la imagen.'));
+        reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+        reader.readAsDataURL(file);
+      });
+    }
+    const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('El navegador no pudo procesar la imagen.');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    let blob: Blob | null = null;
+    for (const quality of [0.9, 0.84, 0.8, 0.76]) {
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+      if (blob && blob.size <= maxOutputBytes) break;
+    }
+    if (!blob || blob.size > maxOutputBytes) throw new Error('La foto supera 2.5 MB incluso con la calidad mínima permitida. Prueba con una imagen más ligera.');
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('No se pudo leer la imagen.'));
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    bitmap.close();
+  }
+}
+
 export function BaristaMenuPage() {
   const { products: apiProducts, refetch } = useBaristaProducts();
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<BaristaCategory[]>([]);
 
   useEffect(() => {
     setProducts(apiProducts);
   }, [apiProducts]);
+  useEffect(() => {
+    void fetchBaristaCategories().then(setCategories).catch((reason) => {
+      setFormError(reason instanceof Error ? reason.message : 'No se pudieron cargar las categorías.');
+    });
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterCategory, setFilterCategory] = useState<MenuCategory | 'todos' | 'jarabes'>('todos');
+  const [filterCategory, setFilterCategory] = useState<string>('todos');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
 
   // Modal states
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -45,6 +95,7 @@ export function BaristaMenuPage() {
   const [formData, setFormData] = useState<Partial<Product>>({
     name: '',
     category: 'filtrados',
+    categoryIds: [],
     price: 4.00,
     description: '',
     origin: '',
@@ -70,10 +121,9 @@ export function BaristaMenuPage() {
 
   // Open modal to add
   const handleOpenAdd = () => {
-    const initialCat: MenuCategory =
-      filterCategory === 'todos' || filterCategory === 'jarabes'
-        ? 'espresso'
-        : filterCategory;
+    const selectedCategory = categories.find((item) => item.slug === filterCategory && item.isActive)
+      ?? categories.find((item) => item.isActive);
+    const initialCat = (selectedCategory?.slug || 'espresso') as MenuCategory;
     const isCoffeeCat =
       initialCat === 'espresso' || initialCat === 'filtrados' || initialCat === 'en-grano';
     setEditingProduct(null);
@@ -82,6 +132,7 @@ export function BaristaMenuPage() {
     setFormData({
       name: '',
       category: initialCat,
+      categoryIds: selectedCategory ? [selectedCategory.id] : [],
       price: initialCat === 'filtrados' ? 3.00 : 2.50,
       description: '',
       origin: '',
@@ -99,7 +150,7 @@ export function BaristaMenuPage() {
     setEditingProduct(product);
     setFormError(null);
     setPriceInput(product.price !== undefined && product.price !== null ? product.price.toString() : '');
-    setFormData({ ...product, image: product.image || '' });
+    setFormData({ ...product, categoryIds: product.categoryIds ?? [], image: product.image || '' });
     setIsFormModalOpen(true);
   };
 
@@ -108,6 +159,10 @@ export function BaristaMenuPage() {
     e.preventDefault();
     const parsedPrice = parseFloat(priceInput);
     if (!formData.name?.trim()) return;
+    if (!formData.categoryIds?.length) {
+      setFormError('Selecciona al menos una categoría.');
+      return;
+    }
     if (isNaN(parsedPrice) || parsedPrice <= 0) {
       setFormError('El precio debe ser mayor a $0.00.');
       return;
@@ -168,7 +223,7 @@ export function BaristaMenuPage() {
   };
 
   const filtered = products.filter((p) => {
-    if (filterCategory !== 'todos' && p.category !== filterCategory) return false;
+    if (filterCategory !== 'todos' && !(p.categories?.some((category) => category.slug === filterCategory) ?? p.category === filterCategory)) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       return (
@@ -217,27 +272,16 @@ export function BaristaMenuPage() {
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {[
           { id: 'todos', label: 'Todos' },
-          { id: 'espresso', label: 'Espresso & Leche' },
-          { id: 'filtrados', label: 'Filtrados' },
-          { id: 'frias', label: 'Bebidas Frías' },
-          { id: 'cocteles', label: 'Cócteles con Café' },
-          { id: 'pasteleria', label: 'Sal y Dulce' },
-          { id: 'en-grano', label: 'Café en Grano' },
+          ...categories.filter((category) => category.isActive).map((category) => ({ id: category.slug, label: category.name })),
           { id: 'jarabes', label: 'Jarabes Monin' },
-        ].map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => setFilterCategory(cat.id as MenuCategory | 'todos' | 'jarabes')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              filterCategory === cat.id
-                ? 'bg-gold text-forest font-bold shadow-xs'
-                : 'bg-forest/60 text-cream/75 hover:bg-forest-light border border-forest-light'
-            }`}
-          >
-            {cat.label}
-          </button>
-        ))}
+        ].map((cat) => {
+          const count = cat.id === 'todos' ? products.length : cat.id === 'jarabes' ? 0 : products.filter((product) => product.categories?.some((category) => category.slug === cat.id) ?? product.category === cat.id).length;
+          return (
+            <button key={cat.id} type="button" onClick={() => setFilterCategory(cat.id)} className={"px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer " + (filterCategory === cat.id ? 'bg-gold text-forest font-bold shadow-xs' : 'bg-forest/60 text-cream/75 hover:bg-forest-light border border-forest-light')}>
+              {cat.label} {cat.id !== 'jarabes' ? '(' + count + ')' : ''}
+            </button>
+          );
+        })}
       </div>
 
       {filterCategory === 'jarabes' ? (
@@ -299,7 +343,7 @@ export function BaristaMenuPage() {
                   </span>
                 ) : (
                   <span className="text-[11px] capitalize text-cream/80 bg-forest-light/60 px-2 py-0.5 rounded-lg truncate">
-                    {item.category}
+                    {item.categories?.map((category) => category.name).join(', ') || item.category}
                   </span>
                 )}
               </div>
@@ -398,7 +442,7 @@ export function BaristaMenuPage() {
                   </td>
 
                   <td className="py-4 px-6 capitalize text-cream/80">
-                    {item.category}
+                    {item.categories?.map((category) => category.name).join(', ') || item.category}
                   </td>
 
                   {/* Método Recomendado con Icono */}
@@ -468,60 +512,27 @@ export function BaristaMenuPage() {
         maxWidth="lg"
       >
         {(() => {
-          const activeCat = (
-            formData.category && formData.category !== 'todos'
-              ? formData.category
-              : 'espresso'
-          ) as Exclude<MenuCategory, 'todos'>;
-          const isCoffeeCategory =
-            activeCat === 'espresso' || activeCat === 'filtrados' || activeCat === 'en-grano';
-          const showMethodSelector = activeCat === 'espresso' || activeCat === 'filtrados';
-
-          const categoryTabs: { id: Exclude<MenuCategory, 'todos'>; label: string }[] = [
-            { id: 'espresso', label: 'Espresso & Leche' },
-            { id: 'filtrados', label: 'Filtrados' },
-            { id: 'frias', label: 'Bebidas Frías' },
-            { id: 'cocteles', label: 'Cócteles' },
-            { id: 'pasteleria', label: 'Sal y Dulce' },
-            { id: 'en-grano', label: 'En Grano' },
-          ];
-
-          const namePlaceholderMap: Record<Exclude<MenuCategory, 'todos'>, string> = {
-            espresso: 'Ej: Capuccino Grande (9 oz)',
-            filtrados: 'Ej: V60 (250 ml)',
-            frias: 'Ej: Cold Brew Tónica',
-            cocteles: 'Ej: Carajillo Ritual',
-            pasteleria: 'Ej: Croissant de Almendras',
-            'en-grano': 'Ej: Loja Saraguro 250g',
-          };
-
-          const descPlaceholderMap: Record<Exclude<MenuCategory, 'todos'>, string> = {
-            espresso: 'Ej: Espresso doble con leche texturizada...',
-            filtrados: 'Ej: Notas a jazmín, miel, acidez cítrica brillante...',
-            frias: 'Ej: Extracción en frío con hielo y tónica artesanal...',
-            cocteles: 'Ej: Espresso doble, licor 43 y toque cítrico...',
-            pasteleria: 'Ej: Hojaldre artesanal horneado con almendras...',
-            'en-grano': 'Ej: Tueste medio, notas a cacao, panela y frutos rojos...',
-          };
-
-          const handleSelectCategory = (newCat: MenuCategory) => {
-            const coffeeCat =
-              newCat === 'espresso' || newCat === 'filtrados' || newCat === 'en-grano';
-            const newMethod =
-              newCat === 'filtrados'
-                ? formData.extractionMethod || 'Hario V60'
-                : newCat === 'espresso'
-                  ? ''
-                  : '';
+          const selectedCategoryIds = formData.categoryIds ?? [];
+          const selectedCategories = categories.filter((category) => selectedCategoryIds.includes(category.id));
+          const primaryCategory = selectedCategories.find((category) => category.slug === formData.category) ?? selectedCategories[0];
+          const activeCat = (primaryCategory?.slug || formData.category || 'espresso') as MenuCategory;
+          const coffeeSlugs = ['espresso', 'filtrados', 'en-grano'];
+          const isCoffeeCategory = selectedCategories.some((category) => coffeeSlugs.includes(category.slug));
+          const showMethodSelector = selectedCategories.some((category) => ['espresso', 'filtrados'].includes(category.slug));
+          const categoryTabs = categories.map((category) => ({ id: category.slug as MenuCategory, categoryId: category.id, label: category.name, isActive: category.isActive }));
+          const handleSelectCategory = (newCat: MenuCategory, categoryId: string, checked: boolean) => {
+            const nextIds = checked ? [...new Set([...selectedCategoryIds, categoryId])] : selectedCategoryIds.filter((id) => id !== categoryId);
+            const nextPrimary = categories.find((category) => category.slug === formData.category && nextIds.includes(category.id)) ?? categories.find((category) => nextIds.includes(category.id));
+            const nextCoffee = categories.some((category) => nextIds.includes(category.id) && coffeeSlugs.includes(category.slug));
             setFormData({
               ...formData,
-              category: newCat,
-              extractionMethod: newMethod,
-              origin: coffeeCat ? formData.origin : '',
-              isSpecialty: coffeeCat ? (formData.isSpecialty ?? true) : false,
+              categoryIds: nextIds,
+              category: (nextPrimary?.slug ?? '') as MenuCategory,
+              extractionMethod: checked && newCat === 'filtrados' && !formData.extractionMethod ? 'Hario V60' : formData.extractionMethod,
+              origin: nextCoffee ? formData.origin : '',
+              isSpecialty: nextCoffee ? (formData.isSpecialty ?? true) : false,
             });
           };
-
           return (
             <form onSubmit={handleSaveProduct} className="space-y-4 pt-1">
               {formError && (
@@ -529,31 +540,23 @@ export function BaristaMenuPage() {
                   {formError}
                 </div>
               )}
-              {/* Category Tabs inside Form */}
-              <div>
-                <span className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1.5">
-                  Categoría *
-                </span>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5">
+              {/* Categories linked to this product */}
+              <fieldset>
+                <legend className="text-[11px] font-semibold text-sage uppercase tracking-wider mb-2">Categorías *</legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {categoryTabs.map((tab) => {
-                    const isActive = activeCat === tab.id;
+                    const checked = selectedCategoryIds.includes(tab.categoryId);
                     return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => handleSelectCategory(tab.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
-                          isActive
-                            ? 'bg-forest text-gold border-forest shadow-xs'
-                            : 'bg-cream text-forest/75 border-cream-dark hover:border-gold/50'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
+                      <label key={tab.categoryId} className={"flex items-center gap-2 rounded-xl border px-3 py-2 text-xs " + (checked ? 'border-gold bg-gold/15 text-forest' : 'border-cream-dark bg-cream text-forest/75') + (!tab.isActive && !checked ? ' opacity-50' : ' cursor-pointer')}>
+                        <input type="checkbox" checked={checked} disabled={!tab.isActive && !checked} onChange={(event) => handleSelectCategory(tab.id, tab.categoryId, event.target.checked)} className="accent-gold" />
+                        <span>{tab.label}{!tab.isActive ? ' (inactiva)' : ''}</span>
+                      </label>
                     );
                   })}
                 </div>
-              </div>
+                {categoryTabs.length === 0 && <p className="mt-2 text-xs text-red-700">No hay categorías disponibles. Crea o activa una antes de guardar productos.</p>}
+                <p className="mt-2 text-[11px] text-sage">Puedes asignar varias categorías al mismo producto.</p>
+              </fieldset>
 
               {/* Nombre y Precio */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
@@ -567,7 +570,7 @@ export function BaristaMenuPage() {
                     value={formData.name || ''}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm font-medium"
-                    placeholder={namePlaceholderMap[activeCat]}
+                    placeholder={activeCat === 'filtrados' ? 'Ej: V60 (250 ml)' : 'Ej: Capuccino, bebida fría o café en grano'}
                   />
                 </div>
 
@@ -602,16 +605,22 @@ export function BaristaMenuPage() {
                   <span>{formData.image ? 'Cambiar Foto' : 'Subir Foto'}</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    onChange={(e) => {
+                    disabled={isProcessingImage || isSubmitting}
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onloadend = () => {
-                          setFormData((prev) => ({ ...prev, image: reader.result as string }));
-                        };
-                        reader.readAsDataURL(file);
+                      if (!file) return;
+                      setIsProcessingImage(true);
+                      setFormError(null);
+                      try {
+                        const compressedImage = await compressProductImage(file);
+                        setFormData((prev) => ({ ...prev, image: compressedImage }));
+                      } catch (error) {
+                        setFormError(error instanceof Error ? error.message : 'No se pudo procesar la imagen.');
+                      } finally {
+                        setIsProcessingImage(false);
+                        e.target.value = '';
                       }
                     }}
                   />
@@ -715,7 +724,7 @@ export function BaristaMenuPage() {
                   value={formData.description || ''}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm"
-                  placeholder={descPlaceholderMap[activeCat]}
+                  placeholder={isCoffeeCategory ? 'Describe origen, método y notas sensoriales...' : 'Describe el producto...'}
                 />
               </div>
 
@@ -755,8 +764,8 @@ export function BaristaMenuPage() {
                 >
                   Cancelar
                 </Button>
-                <Button type="submit" variant="gold" disabled={isSubmitting}>
-                  {isSubmitting ? 'Guardando...' : editingProduct ? 'Guardar Cambios' : 'Crear Producto'}
+                <Button type="submit" variant="gold" disabled={isSubmitting || isProcessingImage}>
+                  {isProcessingImage ? 'Comprimiendo foto...' : isSubmitting ? 'Guardando...' : editingProduct ? 'Guardar Cambios' : 'Crear Producto'}
                 </Button>
               </div>
             </form>

@@ -5,7 +5,7 @@ const timestamps =
   'createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updatedAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)';
 const table = (name: string, fields: string) =>
   `CREATE TABLE IF NOT EXISTS ${name} (${fields}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
-export const schemaVersion = '001_initial_mariadb';
+export const schemaVersion = '002_product_categories';
 export const schemaStatements = [
   table(
     'schema_migrations',
@@ -29,6 +29,11 @@ export const schemaStatements = [
     'products',
     `id ${id} PRIMARY KEY, name VARCHAR(120) NOT NULL, slug VARCHAR(255) COLLATE utf8mb4_bin NOT NULL UNIQUE, description VARCHAR(1000) NOT NULL DEFAULT '', categoryId ${id} NOT NULL, pricingType ENUM('fixed','variant') NOT NULL, price ${money} NULL CHECK (price >= 0), imageUrl TEXT NULL, origin TEXT NULL, roastLevel TEXT NULL, tastingNotes JSON NOT NULL DEFAULT '[]' CHECK(JSON_TYPE(tastingNotes)='ARRAY'), extractionMethod TEXT NULL, temperature TEXT NULL, allergens JSON NOT NULL DEFAULT '[]' CHECK(JSON_TYPE(allergens)='ARRAY'), isSpecialty BOOLEAN NOT NULL DEFAULT 0 CHECK(isSpecialty IN (0,1)), isAvailable BOOLEAN NOT NULL DEFAULT 1 CHECK(isAvailable IN (0,1)), isVisible BOOLEAN NOT NULL DEFAULT 0 CHECK(isVisible IN (0,1)), isArchived BOOLEAN NOT NULL DEFAULT 0 CHECK(isArchived IN (0,1)), sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, ${timestamps}, CHECK((pricingType='fixed' AND price IS NOT NULL) OR (pricingType='variant' AND price IS NULL)), FOREIGN KEY(categoryId) REFERENCES categories(id), INDEX(isVisible,isArchived,isAvailable,sortOrder)`,
   ),
+  table(
+    'product_categories',
+    `productId ${id} NOT NULL, categoryId ${id} NOT NULL, sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), PRIMARY KEY(productId,categoryId), INDEX(categoryId,productId), FOREIGN KEY(productId) REFERENCES products(id) ON DELETE CASCADE, FOREIGN KEY(categoryId) REFERENCES categories(id) ON DELETE RESTRICT`,
+  ),
+  'INSERT IGNORE INTO product_categories(productId,categoryId,sortOrder) SELECT id,categoryId,0 FROM products',
   table(
     'product_variants',
     `productId ${id} NOT NULL, code VARCHAR(100) COLLATE utf8mb4_bin NOT NULL, name VARCHAR(255) NOT NULL, price ${money} NOT NULL CHECK(price>=0), isAvailable BOOLEAN NOT NULL DEFAULT 1 CHECK(isAvailable IN (0,1)), sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY(productId,code), FOREIGN KEY(productId) REFERENCES products(id) ON DELETE CASCADE`,
@@ -74,6 +79,7 @@ export const applicationTables = [
   'users',
   'categories',
   'products',
+  'product_categories',
   'product_variants',
   'product_extras',
   'coffee_types',

@@ -4,7 +4,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig(({ mode }) => {
-  const base = mode.startsWith("cpanel") ? "/app/" : "/";
+  const base = mode === "cpanel-root" || mode === "cpanel-root-temporary"
+    ? "/"
+    : mode.startsWith("cpanel")
+      ? "/app/"
+      : "/";
   return {
     base,
     server: {
@@ -30,7 +34,7 @@ export default defineConfig(({ mode }) => {
           name: "Ritual Coffee Lab",
           short_name: "Ritual Coffee",
           description:
-            "PWA de café de especialidad, métodos de extracción y gestión de barra.",
+            "PWA de caf\u00e9 de especialidad, m\u00e9todos de extracci\u00f3n y gesti\u00f3n de barra.",
           theme_color: "#09342A",
           background_color: "#FEFADF",
           display: "standalone",

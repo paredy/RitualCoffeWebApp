@@ -32,6 +32,7 @@ export interface PublicProductResponseDto {
   slug: string;
   description: string;
   category: { id: string; name: string; slug: string };
+  categories: Array<{ id: string; name: string; slug: string }>;
   pricingType: 'fixed' | 'variant';
   price: string | null;
   currency: 'USD';
@@ -77,6 +78,13 @@ export function toPublicProduct(
       name: product.category.name,
       slug: product.category.slug,
     },
+    categories: [
+      {
+        id: product.category._id.toHexString(),
+        name: product.category.name,
+        slug: product.category.slug,
+      },
+    ],
     pricingType: product.pricingType,
     price: product.price === null ? null : moneyToString(product.price),
     currency: 'USD',

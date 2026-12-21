@@ -19,6 +19,10 @@ export interface ApiCategory {
   id: string;
   name: string;
   slug: string;
+  description?: string;
+  imageUrl?: string | null;
+  sortOrder?: number;
+  isActive?: boolean;
 }
 
 export interface ApiProduct {
@@ -27,6 +31,7 @@ export interface ApiProduct {
   slug: string;
   description: string;
   category: ApiCategory;
+  categories?: ApiCategory[];
   pricingType: 'fixed' | 'variant';
   price: string | null;
   currency: 'USD';
@@ -59,6 +64,8 @@ export function mapApiProductToProduct(apiProd: ApiProduct): Product {
     id: apiProd.id || apiProd.slug,
     name: apiProd.name,
     category: categorySlug || 'espresso',
+    categoryIds: (apiProd.categories?.length ? apiProd.categories : [apiProd.category]).map((category) => category.id),
+    categories: apiProd.categories?.length ? apiProd.categories : [apiProd.category],
     price: Number.isNaN(parsedPrice) ? 0 : parsedPrice,
     description: apiProd.description || '',
     origin: apiProd.origin || undefined,
@@ -121,6 +128,7 @@ export async function createProduct(payload: Partial<Product>): Promise<Product>
   const body = {
     name: payload.name,
     category: payload.category || 'filtrados',
+    categoryIds: payload.categoryIds?.length ? payload.categoryIds : undefined,
     price: payload.price ?? 4.0,
     description: payload.description,
     origin: payload.origin,
@@ -157,6 +165,7 @@ export async function updateProduct(id: string, payload: Partial<Product>): Prom
   const body = {
     name: payload.name,
     category: payload.category,
+    categoryIds: payload.categoryIds,
     price: payload.price,
     description: payload.description,
     origin: payload.origin,

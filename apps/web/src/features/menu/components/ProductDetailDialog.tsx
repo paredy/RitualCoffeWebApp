@@ -61,7 +61,7 @@ function ProductDetailContent({
         </div>
         <div className="md:col-span-7 space-y-4 min-w-0 break-words">
           <div>
-            <p className="text-xs text-gold mb-2">{product.category.name}</p>
+            <p className="text-xs text-gold mb-2">{(product.categories ?? [product.category]).map((category) => category.name).join(' · ')}</p>
             {product.origin && (
               <p className="flex items-start gap-1.5 text-xs text-cream/85 mb-2">
                 <MapPin

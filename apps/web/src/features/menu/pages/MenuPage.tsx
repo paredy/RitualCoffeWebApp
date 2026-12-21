@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 export function MenuPage() {
-  if (import.meta.env.MODE === 'cpanel-temporary') {
+  if (import.meta.env.MODE.includes('temporary')) {
     return (
       <div className="py-10 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
         <div className="text-center max-w-3xl mx-auto">
@@ -91,7 +91,7 @@ function LiveMenuPage() {
   const query = searchQuery.trim().toLocaleLowerCase();
   const filtered = products.filter(
     (product) =>
-      (!activeCategoryId || product.category.id === activeCategoryId) &&
+      (!activeCategoryId || (product.categories ?? [product.category]).some((category) => category.id === activeCategoryId)) &&
       (!query ||
         [
           product.name,
@@ -107,7 +107,7 @@ function LiveMenuPage() {
           .map((category) => ({
             category,
             items: filtered.filter(
-              (product) => product.category.id === category.id,
+              (product) => (product.categories ?? [product.category]).some((item) => item.id === category.id),
             ),
           }))
           .filter((group) => group.items.length > 0);
@@ -226,7 +226,7 @@ function LiveMenuPage() {
                   (
                   {
                     products.filter(
-                      (product) => product.category.id === category.id,
+                      (product) => (product.categories ?? [product.category]).some((item) => item.id === category.id),
                     ).length
                   }
                   )

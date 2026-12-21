@@ -8,7 +8,7 @@ import devBricksLogo from '../../assets/devbricks-logo.png';
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const isTemporaryBuild = import.meta.env.MODE === 'cpanel-temporary';
+  const isTemporaryBuild = import.meta.env.MODE.includes('temporary');
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });

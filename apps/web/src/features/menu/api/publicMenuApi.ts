@@ -49,6 +49,7 @@ function isProduct(value: unknown): value is PublicMenuProduct {
     !text(value.slug) ||
     !text(value.description) ||
     !categoryIdentity(value.category) ||
+    (value.categories !== undefined && (!Array.isArray(value.categories) || !value.categories.every(categoryIdentity))) ||
     value.currency !== "USD" ||
     value.isAvailable !== true ||
     !(value.imageUrl === null || text(value.imageUrl)) ||

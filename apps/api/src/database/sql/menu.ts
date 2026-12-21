@@ -144,8 +144,9 @@ export async function importSqlMenu(
     }
     for (const product of source.products) {
       if (matches(product, products).length) continue;
+      const productId = newId();
       await insertRow(connection, 'products', {
-        id: newId(),
+        id: productId,
         name: product.name,
         slug: product.slug,
         description: product.description,
@@ -157,6 +158,10 @@ export async function importSqlMenu(
         isArchived: false,
         sortOrder: ++prodOrder,
       });
+      await connection.execute(
+        'INSERT IGNORE INTO product_categories(productId,categoryId,sortOrder) VALUES (?,?,0)',
+        [productId, ids.get(product.categorySlug)],
+      );
       inserted.products++;
     }
     await ensureDefaultSyrupsSeeded(connection);

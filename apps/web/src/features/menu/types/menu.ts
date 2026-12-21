@@ -11,6 +11,8 @@ export interface Product {
   id: string;
   name: string;
   category: MenuCategory;
+  categoryIds?: string[];
+  categories?: Array<{ id: string; name: string; slug: string }>;
   price: number;
   description: string;
   origin?: string;
