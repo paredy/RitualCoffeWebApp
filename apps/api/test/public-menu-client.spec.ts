@@ -1,9 +1,17 @@
 import type { PublicCategoryResponseDto } from '../src/categories/dto/public-category-response.dto.js';
 import type { PublicProductResponseDto } from '../src/products/dto/public-product-response.dto.js';
+import { MenuGroup } from '../src/products/menu-group.js';
 
+type MenuGroupInfo = {
+  id: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+};
 type Menu = {
   categories: PublicCategoryResponseDto[];
   products: PublicProductResponseDto[];
+  groups: MenuGroupInfo[];
 };
 let client: { fetchPublicMenu(signal: AbortSignal): Promise<Menu> };
 let presentation: {
@@ -27,6 +35,8 @@ const fixed: PublicProductResponseDto = {
   slug: 'producto-real',
   description: 'Descripción',
   category,
+  categories: [category],
+  menuGroup: MenuGroup.Hot,
   pricingType: 'fixed',
   price: '3.50',
   currency: 'USD',
@@ -37,6 +47,13 @@ const fixed: PublicProductResponseDto = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
+const defaultGroups: MenuGroupInfo[] = [
+  { id: 'brewing', name: 'Brewings y filtrados', description: '', sortOrder: 10 },
+  { id: 'hot', name: 'Bebidas Calientes', description: '', sortOrder: 20 },
+  { id: 'cold', name: 'Bebidas Frías', description: '', sortOrder: 30 },
+  { id: 'cocktails', name: 'Cócteles', description: '', sortOrder: 40 },
+  { id: 'food', name: 'Comida', description: '', sortOrder: 50 },
+];
 const page = (data: unknown[], number = 1, total = data.length) => ({
   data,
   meta: { page: number, limit: 50, total, totalPages: Math.ceil(total / 50) },
@@ -57,13 +74,18 @@ afterEach(() => vi.unstubAllGlobals());
 function transport(
   productResponse: unknown = page([fixed]),
   categoryResponse: unknown = { data: [category] },
+  groupResponse: unknown = { data: defaultGroups },
 ) {
   const fetch = vi.fn(async (url: string, options: RequestInit) => {
     expect(options.credentials).toBe('omit');
     expect(options.cache).toBe('no-store');
     expect(options.signal).toBeInstanceOf(AbortSignal);
     return json(
-      url.includes('/categories') ? categoryResponse : productResponse,
+      url.includes('/categories')
+        ? categoryResponse
+        : url.includes('/groups')
+          ? groupResponse
+          : productResponse,
     );
   });
   vi.stubGlobal('fetch', fetch);
@@ -75,7 +97,7 @@ describe('Cliente del menú público', () => {
     transport(page([]), { data: [] });
     await expect(
       client.fetchPublicMenu(new AbortController().signal),
-    ).resolves.toEqual({ categories: [], products: [] });
+    ).resolves.toEqual({ categories: [], products: [], groups: defaultGroups });
   });
 
   it('conserva categorías nuevas y todas las páginas; evita duplicados por cambios concurrentes', async () => {
@@ -103,7 +125,8 @@ describe('Cliente del menú público', () => {
       items.map((product) => product.id),
     );
     expect(menu.categories.map((item) => item.slug)).toEqual(['todos', 'otra']);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    // categories + 2 product pages + groups
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it('rechaza un fallo en una página posterior en vez de devolver un catálogo parcial', async () => {
@@ -178,6 +201,53 @@ describe('Cliente del menú público', () => {
     await expect(
       client.fetchPublicMenu(new AbortController().signal),
     ).rejects.toThrow('paginación');
+  });
+
+  it('rechaza productos sin grupo principal válido', async () => {
+    transport(page([{ ...fixed, menuGroup: 'desconocido' }]));
+    await expect(
+      client.fetchPublicMenu(new AbortController().signal),
+    ).rejects.toThrow('productos');
+  });
+
+  it('usa el nombre, la descripción y el orden de los grupos guardados', async () => {
+    transport(page([fixed]), { data: [category] }, {
+      data: [
+        { id: 'food', name: 'Para comer', description: 'Hecho en casa', sortOrder: 1 },
+        { id: 'hot', name: 'Calientes', description: '', sortOrder: 2 },
+      ],
+    });
+    const menu = await client.fetchPublicMenu(new AbortController().signal);
+    expect(menu.groups.slice(0, 2)).toEqual([
+      { id: 'food', name: 'Para comer', description: 'Hecho en casa', sortOrder: 1 },
+      { id: 'hot', name: 'Calientes', description: '', sortOrder: 2 },
+    ]);
+    // Groups missing from the response keep their defaults so no product is hidden.
+    expect(menu.groups.map((group) => group.id)).toEqual([
+      'food',
+      'hot',
+      'brewing',
+      'cold',
+      'cocktails',
+    ]);
+  });
+
+  it.each([
+    ['un fallo del servidor', new Response('', { status: 503 })],
+    ['un formato inválido', json({ data: [{ id: 'hot', name: '' }] })],
+    ['un grupo desconocido', json({ data: [{ ...defaultGroups[0], id: 'otro' }] })],
+  ])('mantiene el menú con los grupos por defecto ante %s', async (_case, response) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('/groups')
+          ? response
+          : json(url.includes('/categories') ? { data: [category] } : page([fixed])),
+      ),
+    );
+    const menu = await client.fetchPublicMenu(new AbortController().signal);
+    expect(menu.products).toHaveLength(1);
+    expect(menu.groups).toEqual(defaultGroups);
   });
 
   it('rechaza categorías inválidas', async () => {

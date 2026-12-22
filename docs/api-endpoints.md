@@ -43,7 +43,14 @@ con los roles actuales `admin` y `barista`; no se distingue entre ellos para las
 | GET | `/auth/me` | Cookie de sesión válida | 200 |
 | POST | `/auth/logout` | Sesión + origen + CSRF | 204, sin cuerpo |
 | GET | `/menu/categories` | Pública | 200 |
+| GET | `/barista/categories` | Cookie de sesión válida | 200 |
 | POST | `/barista/categories` | Sesión + origen + CSRF | 201 |
+| PUT | `/barista/categories/:id` | Sesión + origen + CSRF | 200 |
+| PATCH | `/barista/categories/:id/toggle-active` | Sesión + origen + CSRF | 200 |
+| DELETE | `/barista/categories/:id` | Sesión + origen + CSRF | 200 |
+| GET | `/menu/groups` | Pública | 200 |
+| GET | `/barista/menu-groups` | Cookie de sesión válida | 200 |
+| PUT | `/barista/menu-groups/:id` | Sesión + origen + CSRF | 200 |
 | GET | `/menu/products` | Pública | 200 |
 | GET | `/menu/products/:slug` | Pública | 200 |
 | POST | `/barista/products` | Sesión + origen + CSRF | 201 |
@@ -254,7 +261,66 @@ Privado. Body mínimo:
 No acepta campos ni query adicionales. Responde 201 con `data` igual al contrato público
 de categoría, más `sortOrder` e `isActive`. Crear con `isActive: false` también responde 201,
 pero no aparece en el GET público. Slug repetido normalizado: 409, incluso bajo concurrencia.
-Los timestamps se guardan y no se exponen. No hay PUT, PATCH, DELETE ni GET privado de categorías.
+Los timestamps se guardan y no se exponen.
+
+### GET /barista/categories
+
+Requiere cookie de sesión activa. Devuelve todas las categorías, activas e inactivas, ordenadas
+por `sortOrder` e id. La respuesta es `{ "data": [...] }` e incluye `sortOrder` e `isActive`.
+
+### PUT /barista/categories/:id
+
+Requiere sesión, origen permitido y CSRF. Acepta cualquier subconjunto de `name`, `slug`,
+`description`, `imageUrl`, `sortOrder` e `isActive`; los campos omitidos se conservan. El parámetro
+acepta el id o slug. Devuelve 200 con la categoría actualizada; slug duplicado: 409; inexistente: 404.
+
+### PATCH /barista/categories/:id/toggle-active
+
+Requiere sesión, origen permitido y CSRF. Body `{}`. Invierte `isActive`, devuelve 200 y la categoría
+actualizada. Desactivar una categoría la oculta del menú público, pero no borra sus productos.
+
+### DELETE /barista/categories/:id
+
+Requiere sesión, origen permitido y CSRF. Elimina solo categorías sin productos asociados; devuelve
+200 `{ "success": true }`. Si aún tiene productos asignados devuelve 409: primero reasigna esos
+productos o desactiva la categoría.
+
+## 5.1 Grupos del menú
+
+Los grupos principales son fijos (`brewing`, `hot`, `cold`, `cocktails`, `food`): no se crean ni se
+eliminan; solo se editan su nombre visible, su descripción y su posición. Cada producto indica su grupo
+en `menuGroup` y ese valor es el `id` del grupo, por lo que renombrar un grupo no cambia sus productos.
+
+### GET /menu/groups
+
+Público, sin Body ni parámetros. Devuelve los cinco grupos ordenados por `sortOrder` e id. Ejemplo 200:
+
+```json
+{
+  "data": [{
+    "id": "brewing",
+    "name": "Brewings y filtrados",
+    "description": "Métodos de filtrado preparados al momento",
+    "sortOrder": 10
+  }]
+}
+```
+
+### GET /barista/menu-groups
+
+Privado. Igual que la lista pública, con `productCount`: número de productos no archivados de cada grupo.
+
+### PUT /barista/menu-groups/:id
+
+Privado. Requiere los tres campos:
+
+```json
+{ "name": "Bebidas Calientes", "description": "", "sortOrder": 20 }
+```
+
+`name`: 2 a 80 caracteres. `description`: hasta 500 caracteres (puede ser `""`). `sortOrder`: entero de
+0 a 100000; un valor menor aparece antes en el menú. Responde 200 con el grupo actualizado, 400 si el
+Body no es válido y 404 si el `id` no es uno de los cinco grupos.
 
 ## 6. Productos: lectura pública
 
@@ -300,6 +366,11 @@ inexistente o inactiva produce una lista vacía. Se ordena por `sortOrder` e id.
       "name": "Cafés calientes",
       "slug": "cafes-calientes"
     },
+    "categories": [{
+      "id": "507f1f77bcf86cd799439011",
+      "name": "Cafés calientes",
+      "slug": "cafes-calientes"
+    }],
     "pricingType": "fixed",
     "price": "3.50",
     "currency": "USD",
@@ -346,6 +417,7 @@ Body mínimo:
 {
   "name": "Americano",
   "category": "cafes-calientes",
+  "categoryIds": ["507f1f77bcf86cd799439011"],
   "price": 3.5
 }
 ```
@@ -353,7 +425,8 @@ Body mínimo:
 | Campo | Obligatorio en POST | Comportamiento |
 | --- | --- | --- |
 | `name` | Sí | Texto, mínimo 2 en DTO; se recorta al guardar; esquema limita a 120 |
-| `category` | Sí | Texto: id o slug de una categoría existente |
+| `category` | No si se envía `categoryIds` | Texto: id o slug; se conserva para clientes anteriores |
+| `categoryIds` | No si se envía `category` | Array de 1–20 ids o slugs de categorías existentes, sin duplicados |
 | `price` | Sí | Número finito no negativo; se guarda redondeado con dos decimales |
 | `description` | No | Texto, vacío por defecto; esquema limita a 1000 |
 | `imageUrl` | No | Texto/ruta; null por defecto |
@@ -372,12 +445,15 @@ Crear variantes/extras mediante estos endpoints no está implementado.
 
 Respuesta 201 con `data` y el contrato de producto mostrado antes. Una categoría inexistente
 responde 400 con `Categoría no válida: ...`. Una categoría existente pero inactiva se puede
-asociar administrativamente, aunque el producto quede fuera del menú público.
+asociar administrativamente, aunque el producto quede fuera del menú público. `categoryIds`
+establece todas las categorías del producto. La primera queda como categoría principal en
+`category` para mantener compatibilidad; el GET devuelve además la lista completa en `categories`.
 
 ### PUT /barista/products/:id
 
 Permite enviar solo los campos que cambian, con las mismas propiedades del POST, todas
-opcionales. Los omitidos se conservan. Ejemplo:
+opcionales. Los omitidos se conservan. Enviar `categoryIds` reemplaza el conjunto completo de
+categorías asignadas; si no se envía, las asignaciones no cambian. Ejemplo:
 
 ```json
 {

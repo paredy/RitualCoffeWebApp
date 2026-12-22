@@ -5,7 +5,7 @@ const timestamps =
   'createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), updatedAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)';
 const table = (name: string, fields: string) =>
   `CREATE TABLE IF NOT EXISTS ${name} (${fields}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
-export const schemaVersion = '001_initial_mariadb';
+export const schemaVersion = '005_managed_menu_groups';
 export const schemaStatements = [
   table(
     'schema_migrations',
@@ -26,9 +26,23 @@ export const schemaStatements = [
     `id ${id} PRIMARY KEY, name VARCHAR(80) NOT NULL, slug VARCHAR(255) COLLATE utf8mb4_bin NOT NULL UNIQUE, description VARCHAR(500) NOT NULL DEFAULT '', imageUrl TEXT NULL, sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, isActive BOOLEAN NOT NULL DEFAULT 1 CHECK (isActive IN (0,1)), ${timestamps}, INDEX(isActive,sortOrder)`,
   ),
   table(
-    'products',
-    `id ${id} PRIMARY KEY, name VARCHAR(120) NOT NULL, slug VARCHAR(255) COLLATE utf8mb4_bin NOT NULL UNIQUE, description VARCHAR(1000) NOT NULL DEFAULT '', categoryId ${id} NOT NULL, pricingType ENUM('fixed','variant') NOT NULL, price ${money} NULL CHECK (price >= 0), imageUrl TEXT NULL, origin TEXT NULL, roastLevel TEXT NULL, tastingNotes JSON NOT NULL DEFAULT '[]' CHECK(JSON_TYPE(tastingNotes)='ARRAY'), extractionMethod TEXT NULL, temperature TEXT NULL, allergens JSON NOT NULL DEFAULT '[]' CHECK(JSON_TYPE(allergens)='ARRAY'), isSpecialty BOOLEAN NOT NULL DEFAULT 0 CHECK(isSpecialty IN (0,1)), isAvailable BOOLEAN NOT NULL DEFAULT 1 CHECK(isAvailable IN (0,1)), isVisible BOOLEAN NOT NULL DEFAULT 0 CHECK(isVisible IN (0,1)), isArchived BOOLEAN NOT NULL DEFAULT 0 CHECK(isArchived IN (0,1)), sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, ${timestamps}, CHECK((pricingType='fixed' AND price IS NOT NULL) OR (pricingType='variant' AND price IS NULL)), FOREIGN KEY(categoryId) REFERENCES categories(id), INDEX(isVisible,isArchived,isAvailable,sortOrder)`,
+    'menu_groups',
+    `id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, name VARCHAR(80) NOT NULL, description VARCHAR(500) NOT NULL DEFAULT '', sortOrder BIGINT UNSIGNED NOT NULL, ${timestamps}, INDEX(sortOrder,id)`,
   ),
+  "INSERT IGNORE INTO menu_groups(id,name,description,sortOrder) VALUES ('brewing','Brewings y filtrados','',10),('hot','Bebidas Calientes','',20),('cold','Bebidas Frías','',30),('cocktails','Cócteles','',40),('food','Comida','',50)",
+  table(
+    'products',
+    `id ${id} PRIMARY KEY, name VARCHAR(120) NOT NULL, slug VARCHAR(255) COLLATE utf8mb4_bin NOT NULL UNIQUE, description VARCHAR(1000) NOT NULL DEFAULT '', categoryId ${id} NOT NULL, menuGroup VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'hot', pricingType ENUM('fixed','variant') NOT NULL, price ${money} NULL CHECK (price >= 0), imageUrl TEXT NULL, origin TEXT NULL, roastLevel TEXT NULL, tastingNotes JSON NOT NULL DEFAULT '[]' CHECK(JSON_TYPE(tastingNotes)='ARRAY'), extractionMethod TEXT NULL, temperature TEXT NULL, allergens JSON NOT NULL DEFAULT '[]' CHECK(JSON_TYPE(allergens)='ARRAY'), isSpecialty BOOLEAN NOT NULL DEFAULT 0 CHECK(isSpecialty IN (0,1)), isAvailable BOOLEAN NOT NULL DEFAULT 1 CHECK(isAvailable IN (0,1)), isVisible BOOLEAN NOT NULL DEFAULT 0 CHECK(isVisible IN (0,1)), isArchived BOOLEAN NOT NULL DEFAULT 0 CHECK(isArchived IN (0,1)), sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, ${timestamps}, CHECK((pricingType='fixed' AND price IS NOT NULL) OR (pricingType='variant' AND price IS NULL)), FOREIGN KEY(categoryId) REFERENCES categories(id), CONSTRAINT fk_products_menu_group FOREIGN KEY(menuGroup) REFERENCES menu_groups(id), INDEX(isVisible,isArchived,isAvailable,sortOrder)`,
+  ),
+  "ALTER TABLE products ADD COLUMN IF NOT EXISTS menuGroup VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL",
+  "ALTER TABLE products MODIFY COLUMN menuGroup VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL",
+  "UPDATE products p JOIN categories c ON c.id=p.categoryId SET p.menuGroup=CASE WHEN c.slug LIKE '%filtrad%' OR c.slug LIKE '%brew%' THEN 'brewing' WHEN c.slug LIKE '%coctel%' OR c.slug LIKE '%cocktail%' THEN 'cocktails' WHEN c.slug LIKE '%fria%' OR c.slug LIKE '%cold%' THEN 'cold' WHEN c.slug LIKE '%comida%' OR c.slug LIKE '%food%' OR c.slug LIKE '%pastel%' THEN 'food' ELSE 'hot' END WHERE p.menuGroup IS NULL",
+  "ALTER TABLE products MODIFY COLUMN menuGroup VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'hot'",
+  table(
+    'product_categories',
+    `productId ${id} NOT NULL, categoryId ${id} NOT NULL, sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, createdAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), PRIMARY KEY(productId,categoryId), INDEX(categoryId,productId), FOREIGN KEY(productId) REFERENCES products(id) ON DELETE CASCADE, FOREIGN KEY(categoryId) REFERENCES categories(id) ON DELETE RESTRICT`,
+  ),
+  'INSERT IGNORE INTO product_categories(productId,categoryId,sortOrder) SELECT id,categoryId,0 FROM products',
   table(
     'product_variants',
     `productId ${id} NOT NULL, code VARCHAR(100) COLLATE utf8mb4_bin NOT NULL, name VARCHAR(255) NOT NULL, price ${money} NOT NULL CHECK(price>=0), isAvailable BOOLEAN NOT NULL DEFAULT 1 CHECK(isAvailable IN (0,1)), sortOrder BIGINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY(productId,code), FOREIGN KEY(productId) REFERENCES products(id) ON DELETE CASCADE`,
@@ -74,6 +88,7 @@ export const applicationTables = [
   'users',
   'categories',
   'products',
+  'product_categories',
   'product_variants',
   'product_extras',
   'coffee_types',

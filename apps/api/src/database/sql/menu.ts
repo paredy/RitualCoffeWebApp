@@ -2,6 +2,7 @@ import { ritualPdfMenu } from '../menu-ritual-pdf.data.js';
 import type { MenuImportSource } from '../menu-import.js';
 import { decimalText, insertRow, newId, type SqlDatabase } from './database.js';
 import { ensureDefaultSyrupsSeeded } from '../../syrups/default-syrups.js';
+import { menuGroupForCategorySlug } from '../../products/menu-group.js';
 
 const normalized = (value: string) =>
   value
@@ -144,12 +145,14 @@ export async function importSqlMenu(
     }
     for (const product of source.products) {
       if (matches(product, products).length) continue;
+      const productId = newId();
       await insertRow(connection, 'products', {
-        id: newId(),
+        id: productId,
         name: product.name,
         slug: product.slug,
         description: product.description,
         categoryId: ids.get(product.categorySlug),
+        menuGroup: menuGroupForCategorySlug(product.categorySlug),
         pricingType: 'fixed',
         price: product.price,
         isVisible: true,
@@ -157,6 +160,10 @@ export async function importSqlMenu(
         isArchived: false,
         sortOrder: ++prodOrder,
       });
+      await connection.execute(
+        'INSERT IGNORE INTO product_categories(productId,categoryId,sortOrder) VALUES (?,?,0)',
+        [productId, ids.get(product.categorySlug)],
+      );
       inserted.products++;
     }
     await ensureDefaultSyrupsSeeded(connection);

@@ -14,6 +14,8 @@
     "build:web": "pnpm --dir apps/web build",
     "build:api": "pnpm --dir apps/api build",
     "package:cpanel": "pnpm run build:api && pnpm --dir apps/web build:cpanel && node scripts/package-cpanel.mjs",
-    "package:cpanel:temporary": "pnpm --dir apps/web build:cpanel:temporary && node scripts/package-cpanel-temporary.mjs"
+    "package:cpanel:temporary": "pnpm --dir apps/web build:cpanel:temporary && node scripts/package-cpanel-temporary.mjs",
+    "package:cpanel:root": "pnpm --dir apps/web build:cpanel:root && node scripts/package-cpanel-root.mjs",
+    "package:cpanel:root:temporary": "pnpm --dir apps/web build:cpanel:root:temporary && node scripts/package-cpanel-root-temporary.mjs"
   }
 }

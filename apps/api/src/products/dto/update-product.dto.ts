@@ -1,15 +1,25 @@
 import {
   IsArray,
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsBoolean,
+  IsEnum,
   IsNumber,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+import { MenuGroup } from '../menu-group.js';
 
 export class UpdateProductDto {
+  @IsOptional()
+  @IsEnum(MenuGroup)
+  menuGroup?: MenuGroup;
+
   @IsOptional()
   @IsString()
   @MinLength(2)
@@ -18,6 +28,14 @@ export class UpdateProductDto {
   @IsOptional()
   @IsString()
   category?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  categoryIds?: string[];
 
   @IsOptional()
   @IsNumber()
@@ -65,5 +83,6 @@ export class UpdateProductDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(3_600_000)
   imageUrl?: string;
 }

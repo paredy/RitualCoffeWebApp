@@ -12,6 +12,7 @@ artifacts/
 .env.*
 infrastructure/mariadb.env
 !.env.example
+apps/api/uploads/
 
 # Logs
 *.log

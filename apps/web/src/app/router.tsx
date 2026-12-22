@@ -19,6 +19,8 @@ import { BaristaMenuPage } from '../features/barista/pages/BaristaMenuPage';
 import { BaristaTablesPage } from '../features/barista/pages/BaristaTablesPage';
 import { AdminUsersPage } from '../features/admin/pages/AdminUsersPage';
 import { CoffeeTypesPage } from '../features/coffee-types/pages/CoffeeTypesPage';
+import { BaristaCategoriesPage } from '../features/categories/pages/BaristaCategoriesPage';
+import { BaristaMenuGroupsPage } from '../features/menu-groups/pages/BaristaMenuGroupsPage';
 
 export const router = createBrowserRouter([
   {
@@ -78,6 +80,14 @@ export const router = createBrowserRouter([
       {
         path: 'menu',
         Component: BaristaMenuPage,
+      },
+      {
+        path: 'categories',
+        Component: BaristaCategoriesPage,
+      },
+      {
+        path: 'menu-groups',
+        Component: BaristaMenuGroupsPage,
       },
       {
         path: 'tables',

@@ -14,6 +14,7 @@ import { AuditLogsModule } from './audit-logs/audit-logs.module.js';
 import { CoffeeTypesModule } from './coffee-types/coffee-types.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { SyrupsModule } from './syrups/syrups.module.js';
+import { MenuGroupsModule } from './menu-groups/menu-groups.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { SyrupsModule } from './syrups/syrups.module.js';
     CoffeeTypesModule,
     AuthModule,
     SyrupsModule,
+    MenuGroupsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

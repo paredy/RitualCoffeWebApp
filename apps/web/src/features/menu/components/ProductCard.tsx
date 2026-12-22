@@ -10,6 +10,13 @@ export function ProductCard({
   onSelect: (product: PublicMenuProduct) => void;
 }) {
   const price = productPriceLabel(product);
+  const categories = [
+    ...new Map(
+      (product.categories?.length ? product.categories : [product.category]).map(
+        (category) => [category.id, category] as const,
+      ),
+    ).values(),
+  ];
   return (
     <button
       type="button"
@@ -24,6 +31,18 @@ export function ProductCard({
         <span className="block text-xs text-forest/70 mt-0.5 line-clamp-2 leading-relaxed font-sans">
           {product.description}
         </span>
+        {categories.length > 0 && (
+          <span className="mt-1.5 flex flex-wrap gap-1" aria-label="Categorías">
+            {categories.map((category) => (
+              <span
+                key={category.id}
+                className="rounded-full border border-gold/35 bg-gold/10 px-2 py-0.5 text-[10px] leading-tight text-forest/75"
+              >
+                {category.name}
+              </span>
+            ))}
+          </span>
+        )}
       </span>
       <span className="flex items-center gap-2.5 sm:gap-3 shrink-0 pt-0.5">
         <span className="font-serif text-base sm:text-lg font-medium text-forest/90">
