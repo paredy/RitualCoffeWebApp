@@ -22,6 +22,7 @@ import type {
   PublicProductResponseDto,
 } from './dto/public-product-response.dto.js';
 import { ProductImageStorageService } from './product-image-storage.service.js';
+import type { MenuGroup } from './menu-group.js';
 
 interface ProductRow {
   id: string;
@@ -29,6 +30,7 @@ interface ProductRow {
   slug: string;
   description: string;
   categoryId: string;
+  menuGroup: MenuGroup;
   pricingType: 'fixed' | 'variant';
   price: string | null;
   imageUrl: string | null;
@@ -99,6 +101,7 @@ export class ProductsService {
         slug: row.categorySlug,
       },
       categories,
+      menuGroup: row.menuGroup,
       pricingType: row.pricingType,
       price: row.price === null ? null : decimalText(row.price),
       currency: 'USD',
@@ -208,6 +211,7 @@ export class ProductsService {
     for (const field of [
       'name',
       'description',
+      'menuGroup',
       'origin',
       'roastLevel',
       'extractionMethod',

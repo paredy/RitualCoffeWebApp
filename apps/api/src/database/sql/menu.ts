@@ -2,6 +2,7 @@ import { ritualPdfMenu } from '../menu-ritual-pdf.data.js';
 import type { MenuImportSource } from '../menu-import.js';
 import { decimalText, insertRow, newId, type SqlDatabase } from './database.js';
 import { ensureDefaultSyrupsSeeded } from '../../syrups/default-syrups.js';
+import { menuGroupForCategorySlug } from '../../products/menu-group.js';
 
 const normalized = (value: string) =>
   value
@@ -151,6 +152,7 @@ export async function importSqlMenu(
         slug: product.slug,
         description: product.description,
         categoryId: ids.get(product.categorySlug),
+        menuGroup: menuGroupForCategorySlug(product.categorySlug),
         pricingType: 'fixed',
         price: product.price,
         isVisible: true,

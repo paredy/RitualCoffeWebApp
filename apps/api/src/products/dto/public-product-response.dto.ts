@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import type { Category } from '../../categories/schemas/category.schema.js';
 import { moneyToString } from '../../common/schema-validation.js';
 import type { Product } from '../schemas/product.schema.js';
+import { menuGroupForCategorySlug, type MenuGroup } from '../menu-group.js';
 
 export type PublicProductRecord = Pick<
   Product,
@@ -33,6 +34,7 @@ export interface PublicProductResponseDto {
   description: string;
   category: { id: string; name: string; slug: string };
   categories: Array<{ id: string; name: string; slug: string }>;
+  menuGroup: MenuGroup;
   pricingType: 'fixed' | 'variant';
   price: string | null;
   currency: 'USD';
@@ -85,6 +87,7 @@ export function toPublicProduct(
         slug: product.category.slug,
       },
     ],
+    menuGroup: menuGroupForCategorySlug(product.category.slug),
     pricingType: product.pricingType,
     price: product.price === null ? null : moneyToString(product.price),
     currency: 'USD',

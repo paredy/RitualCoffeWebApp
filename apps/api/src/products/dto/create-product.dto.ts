@@ -4,6 +4,7 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsBoolean,
+  IsEnum,
   IsNumber,
   IsOptional,
   IsString,
@@ -12,8 +13,12 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { MenuGroup } from '../menu-group.js';
 
 export class CreateProductDto {
+  @IsEnum(MenuGroup)
+  menuGroup!: MenuGroup;
+
   @IsString()
   @MinLength(2)
   name!: string;

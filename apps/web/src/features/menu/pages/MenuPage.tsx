@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchPublicSyrups, type SyrupItem } from "../api/syrupsApi";
 import { usePublicMenu } from "../hooks/usePublicMenu";
 import { menuCategories } from "../utils/publicMenuPresentation";
+import { DEFAULT_MENU_GROUPS } from "../types/menu";
 import { ProductCard } from "../components/ProductCard";
 import { ProductDetailDialog } from "../components/ProductDetailDialog";
 import { AdaptiveDialog } from "../../../shared/ui/AdaptiveDialog";
@@ -100,17 +101,12 @@ function LiveMenuPage() {
           ...(product.tastingNotes ?? []),
         ].some((text) => text?.toLocaleLowerCase().includes(query))),
   );
-  const groups =
-    activeCategoryId || query
-      ? null
-      : categories
-          .map((category) => ({
-            category,
-            items: filtered.filter(
-              (product) => (product.categories ?? [product.category]).some((item) => item.id === category.id),
-            ),
-          }))
-          .filter((group) => group.items.length > 0);
+  const menuGroups =
+    state.status === "ready" ? state.data.groups : DEFAULT_MENU_GROUPS;
+  const groupedProducts = menuGroups.map((group) => ({
+    ...group,
+    products: filtered.filter((product) => product.menuGroup === group.id),
+  })).filter((group) => group.products.length > 0);
   const selectedProduct =
     products.find((product) => product.id === selectedProductId) ?? null;
   function reset() {
@@ -241,40 +237,31 @@ function LiveMenuPage() {
           )}
           <section aria-label="Productos disponibles">
             {filtered.length > 0 ? (
-              groups ? (
-                <div className="space-y-6 sm:space-y-8">
-                  {groups.map((group, index) => (
-                    <section
-                      key={group.category.id}
-                      aria-label={group.category.name}
-                    >
-                      <h2 className="sr-only">{group.category.name}</h2>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 lg:gap-x-12 gap-y-2 sm:gap-y-3">
-                        {group.items.map((product) => (
-                          <ProductCard
-                            key={product.id}
-                            product={product}
-                            onSelect={(item) => setSelectedProductId(item.id)}
-                          />
-                        ))}
-                      </div>
-                      {index < groups.length - 1 && (
-                        <div className="border-b border-gold/35 mt-6 sm:mt-8" />
+              <div className="space-y-8 sm:space-y-10">
+                {groupedProducts.map((group) => (
+                  <section key={group.id} aria-labelledby={`menu-group-${group.id}`} className="space-y-2">
+                    <header className="space-y-1">
+                      <h2 id={`menu-group-${group.id}`} className="font-serif text-xl sm:text-2xl font-semibold text-forest">
+                        {group.name}
+                      </h2>
+                      {group.description && (
+                        <p className="text-sm text-forest/70 font-sans leading-relaxed max-w-2xl">
+                          {group.description}
+                        </p>
                       )}
-                    </section>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 lg:gap-x-12 gap-y-2 sm:gap-y-3">
-                  {filtered.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onSelect={(item) => setSelectedProductId(item.id)}
-                    />
-                  ))}
-                </div>
-              )
+                    </header>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 lg:gap-x-12 gap-y-2 sm:gap-y-3">
+                      {group.products.map((product) => (
+                        <ProductCard
+                          key={product.id}
+                          product={product}
+                          onSelect={(item) => setSelectedProductId(item.id)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
             ) : (
               <div
                 className="text-center py-16 bg-cream-light rounded-3xl border border-cream-dark max-w-lg mx-auto p-8"

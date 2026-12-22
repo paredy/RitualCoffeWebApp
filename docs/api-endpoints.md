@@ -48,6 +48,9 @@ con los roles actuales `admin` y `barista`; no se distingue entre ellos para las
 | PUT | `/barista/categories/:id` | Sesión + origen + CSRF | 200 |
 | PATCH | `/barista/categories/:id/toggle-active` | Sesión + origen + CSRF | 200 |
 | DELETE | `/barista/categories/:id` | Sesión + origen + CSRF | 200 |
+| GET | `/menu/groups` | Pública | 200 |
+| GET | `/barista/menu-groups` | Cookie de sesión válida | 200 |
+| PUT | `/barista/menu-groups/:id` | Sesión + origen + CSRF | 200 |
 | GET | `/menu/products` | Pública | 200 |
 | GET | `/menu/products/:slug` | Pública | 200 |
 | POST | `/barista/products` | Sesión + origen + CSRF | 201 |
@@ -281,6 +284,43 @@ actualizada. Desactivar una categoría la oculta del menú público, pero no bor
 Requiere sesión, origen permitido y CSRF. Elimina solo categorías sin productos asociados; devuelve
 200 `{ "success": true }`. Si aún tiene productos asignados devuelve 409: primero reasigna esos
 productos o desactiva la categoría.
+
+## 5.1 Grupos del menú
+
+Los grupos principales son fijos (`brewing`, `hot`, `cold`, `cocktails`, `food`): no se crean ni se
+eliminan; solo se editan su nombre visible, su descripción y su posición. Cada producto indica su grupo
+en `menuGroup` y ese valor es el `id` del grupo, por lo que renombrar un grupo no cambia sus productos.
+
+### GET /menu/groups
+
+Público, sin Body ni parámetros. Devuelve los cinco grupos ordenados por `sortOrder` e id. Ejemplo 200:
+
+```json
+{
+  "data": [{
+    "id": "brewing",
+    "name": "Brewings y filtrados",
+    "description": "Métodos de filtrado preparados al momento",
+    "sortOrder": 10
+  }]
+}
+```
+
+### GET /barista/menu-groups
+
+Privado. Igual que la lista pública, con `productCount`: número de productos no archivados de cada grupo.
+
+### PUT /barista/menu-groups/:id
+
+Privado. Requiere los tres campos:
+
+```json
+{ "name": "Bebidas Calientes", "description": "", "sortOrder": 20 }
+```
+
+`name`: 2 a 80 caracteres. `description`: hasta 500 caracteres (puede ser `""`). `sortOrder`: entero de
+0 a 100000; un valor menor aparece antes en el menú. Responde 200 con el grupo actualizado, 400 si el
+Body no es válido y 404 si el `id` no es uno de los cinco grupos.
 
 ## 6. Productos: lectura pública
 

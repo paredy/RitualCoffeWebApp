@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
-import type { Product, MenuCategory } from '../../menu/types/menu';
+import type { Product, MenuCategory, MenuGroup, MenuGroupInfo } from '../../menu/types/menu';
+import { DEFAULT_MENU_GROUPS, suggestedMenuGroup } from '../../menu/types/menu';
 import { fetchBaristaCategories, type BaristaCategory } from '../../categories/api/categoriesApi';
+import { fetchBaristaMenuGroups } from '../../menu-groups/api/menuGroupsApi';
 import {
   useBaristaProducts,
   createProduct,
@@ -69,6 +71,10 @@ export function BaristaMenuPage() {
   const { products: apiProducts, refetch } = useBaristaProducts();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<BaristaCategory[]>([]);
+  // Starts with the default names; replaced by the editable ones once loaded.
+  const [menuGroups, setMenuGroups] = useState<MenuGroupInfo[]>(DEFAULT_MENU_GROUPS);
+  const menuGroupLabel = (value?: MenuGroup) =>
+    menuGroups.find((group) => group.id === value)?.name ?? 'Sin grupo';
 
   useEffect(() => {
     setProducts(apiProducts);
@@ -77,6 +83,8 @@ export function BaristaMenuPage() {
     void fetchBaristaCategories().then(setCategories).catch((reason) => {
       setFormError(reason instanceof Error ? reason.message : 'No se pudieron cargar las categorías.');
     });
+    // If this fails the default group names stay in place; the form still works.
+    void fetchBaristaMenuGroups().then(setMenuGroups).catch(() => undefined);
   }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('todos');
@@ -95,6 +103,7 @@ export function BaristaMenuPage() {
   const [formData, setFormData] = useState<Partial<Product>>({
     name: '',
     category: 'filtrados',
+    menuGroup: 'hot',
     categoryIds: [],
     price: 4.00,
     description: '',
@@ -132,6 +141,7 @@ export function BaristaMenuPage() {
     setFormData({
       name: '',
       category: initialCat,
+      menuGroup: suggestedMenuGroup(initialCat),
       categoryIds: selectedCategory ? [selectedCategory.id] : [],
       price: initialCat === 'filtrados' ? 3.00 : 2.50,
       description: '',
@@ -150,7 +160,7 @@ export function BaristaMenuPage() {
     setEditingProduct(product);
     setFormError(null);
     setPriceInput(product.price !== undefined && product.price !== null ? product.price.toString() : '');
-    setFormData({ ...product, categoryIds: product.categoryIds ?? [], image: product.image || '' });
+    setFormData({ ...product, menuGroup: product.menuGroup ?? suggestedMenuGroup(product.category), categoryIds: product.categoryIds ?? [], image: product.image || '' });
     setIsFormModalOpen(true);
   };
 
@@ -159,6 +169,10 @@ export function BaristaMenuPage() {
     e.preventDefault();
     const parsedPrice = parseFloat(priceInput);
     if (!formData.name?.trim()) return;
+    if (!formData.menuGroup) {
+      setFormError('Selecciona el grupo principal del producto.');
+      return;
+    }
     if (!formData.categoryIds?.length) {
       setFormError('Selecciona al menos una categoría.');
       return;
@@ -326,6 +340,9 @@ export function BaristaMenuPage() {
                       {item.origin}
                     </p>
                   )}
+                  <span className="mt-1 inline-flex rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-medium text-gold">
+                    {menuGroupLabel(item.menuGroup)}
+                  </span>
                 </div>
               </div>
 
@@ -394,6 +411,7 @@ export function BaristaMenuPage() {
             <thead className="bg-forest border-b border-forest-light uppercase tracking-wider text-[11px] text-gold font-semibold">
               <tr>
                 <th className="py-4 px-6">Producto</th>
+                <th className="py-4 px-6">Grupo principal</th>
                 <th className="py-4 px-6">Categoría</th>
                 <th className="py-4 px-6">Método Recomendado</th>
                 <th className="py-4 px-6">Precio USD</th>
@@ -439,6 +457,12 @@ export function BaristaMenuPage() {
                         )}
                       </div>
                     </div>
+                  </td>
+
+                  <td className="py-4 px-6 text-cream/80">
+                    <span className="inline-flex rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-xs font-medium text-gold">
+                      {menuGroupLabel(item.menuGroup)}
+                    </span>
                   </td>
 
                   <td className="py-4 px-6 capitalize text-cream/80">
@@ -540,6 +564,23 @@ export function BaristaMenuPage() {
                   {formError}
                 </div>
               )}
+              <div>
+                <label htmlFor="product-menu-group" className="text-[11px] font-semibold text-sage uppercase tracking-wider block mb-1">
+                  Grupo principal *
+                </label>
+                <select
+                  id="product-menu-group"
+                  required
+                  value={formData.menuGroup ?? ''}
+                  onChange={(event) => setFormData({ ...formData, menuGroup: event.target.value as MenuGroup })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-cream-dark text-forest focus:border-gold focus:outline-none text-sm font-medium"
+                >
+                  {menuGroups.map((group) => (
+                    <option key={group.id} value={group.id}>{group.name}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-sage">Cada producto aparece en un solo grupo; las categorías siguen siendo etiquetas y filtros.</p>
+              </div>
               {/* Categories linked to this product */}
               <fieldset>
                 <legend className="text-[11px] font-semibold text-sage uppercase tracking-wider mb-2">Categorías *</legend>

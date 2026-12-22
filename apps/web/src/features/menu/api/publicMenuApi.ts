@@ -4,6 +4,11 @@ import type {
   PublicMenuCategory,
   PublicMenuProduct,
 } from "../types/publicMenu";
+import {
+  DEFAULT_MENU_GROUPS,
+  isMenuGroupId,
+  type MenuGroupInfo,
+} from "../types/menu";
 
 const money = (value: unknown): value is string =>
   typeof value === "string" && /^(0|[1-9]\d*)\.\d{2}$/.test(value);
@@ -49,6 +54,7 @@ function isProduct(value: unknown): value is PublicMenuProduct {
     !text(value.slug) ||
     !text(value.description) ||
     !categoryIdentity(value.category) ||
+    !isMenuGroupId(value.menuGroup) ||
     (value.categories !== undefined && (!Array.isArray(value.categories) || !value.categories.every(categoryIdentity))) ||
     value.currency !== "USD" ||
     value.isAvailable !== true ||
@@ -155,12 +161,50 @@ async function products(signal: AbortSignal): Promise<PublicMenuProduct[]> {
   return result;
 }
 
+function isMenuGroup(value: unknown): value is MenuGroupInfo {
+  return (
+    object(value) &&
+    isMenuGroupId(value.id) &&
+    text(value.name) &&
+    value.name.length > 0 &&
+    text(value.description) &&
+    typeof value.sortOrder === "number" &&
+    Number.isSafeInteger(value.sortOrder)
+  );
+}
+
+/**
+ * Group names, descriptions and order are presentation only: if they cannot be
+ * loaded, the menu still renders with the default groups instead of failing.
+ */
+async function groups(signal: AbortSignal): Promise<MenuGroupInfo[]> {
+  try {
+    const body = await getJson(`${API_BASE}/menu/groups`, signal);
+    if (
+      object(body) &&
+      Array.isArray(body.data) &&
+      body.data.every(isMenuGroup) &&
+      new Set(body.data.map((group) => group.id)).size === body.data.length
+    ) {
+      const loaded = new Map(body.data.map((group) => [group.id, group]));
+      // Any group missing from the response keeps its default so no product is hidden.
+      return DEFAULT_MENU_GROUPS.map((group) => loaded.get(group.id) ?? group).sort(
+        (a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id),
+      );
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+  return DEFAULT_MENU_GROUPS;
+}
+
 export async function fetchPublicMenu(
   signal: AbortSignal,
 ): Promise<PublicMenu> {
-  const [categoryList, productList] = await Promise.all([
+  const [categoryList, productList, groupList] = await Promise.all([
     categories(signal),
     products(signal),
+    groups(signal),
   ]);
-  return { categories: categoryList, products: productList };
+  return { categories: categoryList, products: productList, groups: groupList };
 }

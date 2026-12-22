@@ -1,3 +1,5 @@
+import type { MenuGroup, MenuGroupInfo } from './menu';
+
 export interface PublicMenuCategory {
   id: string;
   name: string;
@@ -13,6 +15,7 @@ export interface PublicMenuProduct {
   description: string;
   category: Pick<PublicMenuCategory, "id" | "name" | "slug">;
   categories?: Array<Pick<PublicMenuCategory, "id" | "name" | "slug">>;
+  menuGroup: MenuGroup;
   pricingType: "fixed" | "variant";
   price: string | null;
   currency: "USD";
@@ -43,4 +46,5 @@ export interface PublicMenuProduct {
 export interface PublicMenu {
   categories: PublicMenuCategory[];
   products: PublicMenuProduct[];
+  groups: MenuGroupInfo[];
 }
