@@ -114,6 +114,20 @@ export function SiphonIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function OrigamiIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      {/* Pleated conical dripper: zigzag rim and folds converging at the outlet */}
+      <path d="M3 5l3 1.5L9 5l3 1.5L15 5l3 1.5L21 5l-7 10h-4L3 5Z" />
+      <path d="M9 5l2 10" strokeWidth="1.5" opacity="0.6" />
+      <path d="M15 5l-2 10" strokeWidth="1.5" opacity="0.6" />
+      {/* Holder ring and server */}
+      <path d="M8 17h8" />
+      <path d="M9 20h6" />
+    </svg>
+  );
+}
+
 export function CleverIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
@@ -140,6 +154,9 @@ export function MethodIcon({
 
   if (norm.includes('clever')) {
     return <CleverIcon className={className} />;
+  }
+  if (norm.includes('origami')) {
+    return <OrigamiIcon className={className} />;
   }
   if (norm.includes('v60') || norm.includes('goteo') || norm.includes('hario')) {
     return <V60Icon className={className} />;

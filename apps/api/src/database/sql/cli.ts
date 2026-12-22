@@ -26,6 +26,32 @@ export async function prepareSql(db: SqlDatabase) {
     );
   // MariaDB DDL commits implicitly: each additive statement is rerunnable.
   for (const statement of schemaStatements) await db.execute(statement);
+  const appliedMenuGroupMigrations = new Set(
+    (
+      await db.query<{ version: string }>(
+        'SELECT version FROM schema_migrations WHERE version IN (?,?,?)',
+        ['003_main_menu_group', '004_brewing_menu_group', '005_managed_menu_groups'],
+      )
+    ).map((row) => row.version),
+  );
+  // One-time move for databases created by 003: later versions already assign brewing.
+  if (
+    appliedMenuGroupMigrations.has('003_main_menu_group') &&
+    !appliedMenuGroupMigrations.has('004_brewing_menu_group') &&
+    !appliedMenuGroupMigrations.has('005_managed_menu_groups')
+  ) {
+    await db.execute(
+      "UPDATE products p JOIN categories c ON c.id=p.categoryId SET p.menuGroup='brewing' WHERE p.menuGroup='hot' AND (c.slug LIKE '%filtrad%' OR c.slug LIKE '%brew%')",
+    );
+  }
+  const [menuGroupConstraint] = await db.query<{ name: string }>(
+    'SELECT CONSTRAINT_NAME AS name FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME=? AND CONSTRAINT_NAME=?',
+    ['products', 'fk_products_menu_group'],
+  );
+  if (!menuGroupConstraint)
+    await db.execute(
+      'ALTER TABLE products ADD CONSTRAINT fk_products_menu_group FOREIGN KEY(menuGroup) REFERENCES menu_groups(id)',
+    );
   await db.execute('INSERT IGNORE INTO schema_migrations(version) VALUES (?)', [
     schemaVersion,
   ]);

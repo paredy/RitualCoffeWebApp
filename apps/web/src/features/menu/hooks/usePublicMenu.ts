@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchPublicMenu } from "../api/publicMenuApi";
 import type { PublicMenu } from "../types/publicMenu";
+import { DEFAULT_MENU_GROUPS } from "../types/menu";
 
 type State =
   | { status: "loading" }
@@ -10,7 +11,7 @@ type State =
 export function usePublicMenu({ enabled = true }: { enabled?: boolean } = {}) {
   const [state, setState] = useState<State>(enabled
     ? { status: "loading" }
-    : { status: "ready", data: { categories: [], products: [] } });
+    : { status: "ready", data: { categories: [], products: [], groups: DEFAULT_MENU_GROUPS } });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;

@@ -320,6 +320,71 @@ describe('MariaDB 11.4 migration and HTTP contracts', () => {
         ).statusCode,
       ).toBe(403);
     });
+    it('edits menu groups behind session, origin and CSRF, and serves them ordered', async () => {
+      const original = (await request('GET', '/barista/menu-groups')).json()
+        .data as Array<{
+        id: string;
+        name: string;
+        description: string;
+        sortOrder: number;
+        productCount: number;
+      }>;
+      expect(original.map((group) => group.id).sort()).toEqual(
+        ['brewing', 'cocktails', 'cold', 'food', 'hot'],
+      );
+      expect(original.every((group) => Number.isInteger(group.productCount))).toBe(true);
+      const food = original.find((group) => group.id === 'food')!;
+      const restore = () =>
+        db.execute(
+          'UPDATE menu_groups SET name=?,description=?,sortOrder=? WHERE id=?',
+          [food.name, food.description, food.sortOrder, food.id],
+        );
+      try {
+        const update = { name: 'Para comer ☕', description: 'Hecho en casa', sortOrder: 0 };
+        expect(
+          (
+            await request('PUT', '/barista/menu-groups/food', update, {
+              origin,
+            } as ReturnType<typeof headers>)
+          ).statusCode,
+        ).toBeGreaterThanOrEqual(401);
+        expect(
+          (
+            await request('PUT', '/barista/menu-groups/food', update, {
+              origin,
+              cookie,
+            } as ReturnType<typeof headers>)
+          ).statusCode,
+        ).toBe(403);
+        expect(
+          (await request('PUT', '/barista/menu-groups/otro', update)).statusCode,
+        ).toBe(404);
+        expect(
+          (
+            await request('PUT', '/barista/menu-groups/food', {
+              ...update,
+              name: 'x',
+            })
+          ).statusCode,
+        ).toBe(400);
+        const saved = await request('PUT', '/barista/menu-groups/food', update);
+        expect(saved.statusCode).toBe(200);
+        expect(saved.json().data).toEqual({ id: 'food', ...update });
+        const list = await request(
+          'GET',
+          '/menu/groups',
+          undefined,
+          {} as ReturnType<typeof headers>,
+        );
+        expect(list.statusCode).toBe(200);
+        expect(list.json().data[0]).toEqual({ id: 'food', ...update });
+        expect(Object.keys(list.json().data[0]).sort()).toEqual(
+          ['description', 'id', 'name', 'sortOrder'],
+        );
+      } finally {
+        await restore();
+      }
+    });
     it('creates UTF-8 categories, rejects duplicate slugs, and allowlists public responses', async () => {
       const body = { name: 'Café ☕ con piña', slug: slug('category') };
       const created = await request('POST', '/barista/categories', body);
@@ -351,12 +416,14 @@ describe('MariaDB 11.4 migration and HTTP contracts', () => {
       const created = await request('POST', '/barista/products', {
         name: `Producto ${run}`,
         category: category.json().data.id,
+        menuGroup: 'cold',
         price: 3.5,
       });
       expect(created.statusCode).toBe(201);
       const product = created.json().data;
       owned(product.id);
       expect(product.price).toBe('3.50');
+      expect(product.menuGroup).toBe('cold');
       expect(
         (
           await request('PUT', `/barista/products/${product.id}`, {

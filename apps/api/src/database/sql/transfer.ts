@@ -7,6 +7,7 @@ import { modelDefinitions } from '../model-definitions.js';
 import { mongoOptions } from '../mongo-options.js';
 import { cliDatabase } from './cli.js';
 import { applicationTables } from './schema.js';
+import { menuGroupForCategorySlug } from '../../products/menu-group.js';
 import {
   decimalText,
   insertRow,
@@ -164,10 +165,20 @@ async function writeSnapshot(
         ...dates,
       ]),
     });
+  const categorySlugs = new Map(
+    (source.categories ?? []).map((category) => [
+      id(category._id) ?? '',
+      String(category.slug ?? ''),
+    ]),
+  );
   for (const product of source.products ?? []) {
     const productId = id(product._id);
+    const categoryId = id(product.categoryId);
     await insertRow(connection, 'products', {
       id: productId,
+      menuGroup: menuGroupForCategorySlug(
+        categoryId ? (categorySlugs.get(categoryId) ?? '') : '',
+      ),
       ...row(
         product,
         [

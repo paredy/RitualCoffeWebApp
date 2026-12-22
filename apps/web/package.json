@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "build:cpanel": "tsc -b && vite build --mode cpanel",
     "build:cpanel:temporary": "tsc -b && vite build --mode cpanel-temporary",
+    "build:cpanel:root": "tsc -b && vite build --mode cpanel-root",
+    "build:cpanel:root:temporary": "tsc -b && vite build --mode cpanel-root-temporary",
     "lint": "eslint .",
     "preview": "vite preview"
   },

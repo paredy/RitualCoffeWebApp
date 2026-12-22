@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { ClipboardList, PlusCircle, UtensilsCrossed, LogOut, Users, Coffee, LayoutGrid } from 'lucide-react';
+import { ClipboardList, PlusCircle, UtensilsCrossed, LogOut, Users, Coffee, LayoutGrid, Tags, Layers } from 'lucide-react';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 import { useAuth } from '../../features/auth/context/AuthContext';
 
@@ -19,6 +19,8 @@ export function BaristaLayout() {
     { to: '/barista/menu', label: 'Menú', icon: UtensilsCrossed },
     { to: '/barista/tables', label: 'Mesas', icon: LayoutGrid },
     { to: '/barista/coffee-types', label: 'Tipos de café', icon: Coffee },
+    { to: '/barista/categories', label: 'Categorías', icon: Tags },
+    { to: '/barista/menu-groups', label: 'Grupos del menú', icon: Layers },
     ...(user?.role === 'admin'
       ? [{ to: '/barista/users', label: 'Personal', icon: Users }]
       : []),

@@ -30,6 +30,7 @@ describe('Frontend base path', () => {
       expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual(
         [
           `${base}api/v1/menu/categories`,
+          `${base}api/v1/menu/groups`,
           `${base}api/v1/menu/products?page=1&limit=50`,
         ].sort(),
       );

@@ -26,6 +26,22 @@ Eliminar un producto conserva las instantáneas de pedidos/facturas y pone su re
 
 La definición única está en `apps/api/src/database/sql/schema.ts`. `db:schema` y el paquete cPanel generan su SQL a partir de ella. No se ejecuta sincronización automática al iniciar. El DDL de MariaDB hace commits implícitos: la preparación aditiva puede repetirse tras una interrupción, pero no constituye una transacción de DDL ni modifica tablas incompatibles de otra aplicación. No ejecutar contra una base compartida con otro sistema.
 
+## Grupo principal de la carta
+
+Cada producto pertenece a un solo grupo principal (`products.menuGroup`); las categorías siguen siendo etiquetas independientes y un producto puede conservar varias. Los grupos están en la tabla `menu_groups` y son fijos: `brewing`, `hot`, `cold`, `cocktails` y `food`. Desde **Barista → Grupos del menú** se edita su nombre visible, su descripción (se muestra debajo del título de la sección en el menú público) y su posición. No se crean ni se eliminan grupos.
+
+`products.menuGroup` guarda el identificador del grupo, vinculado a `menu_groups(id)` por la clave foránea `fk_products_menu_group`. Cambiar el nombre visible de un grupo no altera qué productos pertenecen a él.
+
+Historial de la migración:
+
+- `003_main_menu_group` agregó `products.menuGroup`.
+- `004_brewing_menu_group` incorporó el grupo `brewing` y movió una sola vez a ese grupo los productos asignados a la categoría principal de filtrados.
+- `005_managed_menu_groups` crea `menu_groups` con los cinco grupos (orden inicial: Brewings y filtrados, Bebidas Calientes, Bebidas Frías, Cócteles y Comida), convierte `products.menuGroup` en una referencia a esa tabla y conserva el grupo de cada producto. En una base que viene de `002` o anterior, asigna el grupo según la categoría principal.
+
+En productos nuevos, el formulario propone un grupo según la categoría seleccionada y el barista puede cambiarlo. Si el menú público no puede leer `/menu/groups`, se muestra igualmente con los nombres y el orden por defecto.
+
+En una base ya creada, aplicar `pnpm.cmd --dir apps/api db:prepare --apply` antes de iniciar el backend actualizado. La migración es aditiva, puede repetirse y no elimina productos ni categorías.
+
 ## Desarrollo local sin tocar MongoDB
 
 1. Copiar `infrastructure/mariadb.env.example` como `infrastructure/mariadb.env` y definir contraseñas locales distintas para root y la aplicación. No versionar el archivo privado.

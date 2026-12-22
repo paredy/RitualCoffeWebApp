@@ -9,7 +9,7 @@ import { Sparkles, ArrowRight, Award, Compass, Flame, Droplets } from 'lucide-re
 import { ChemexHeroIllustration } from '../components/ChemexHeroIllustration';
 
 export function HomePage() {
-  const isTemporaryBuild = import.meta.env.MODE === 'cpanel-temporary';
+  const isTemporaryBuild = import.meta.env.MODE.includes('temporary');
   const [selectedProduct, setSelectedProduct] = useState<PublicMenuProduct | null>(null);
   const { state, reload } = usePublicMenu({ enabled: !isTemporaryBuild });
   const products = state.status === 'ready' ? state.data.products : [];

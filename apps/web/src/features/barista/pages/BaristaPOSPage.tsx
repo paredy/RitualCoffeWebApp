@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMenuProducts } from '../../menu/api/menuApi';
-import type { Product, MenuCategory } from '../../menu/types/menu';
+import type { Product } from '../../menu/types/menu';
+import { fetchBaristaCategories, type BaristaCategory } from '../../categories/api/categoriesApi';
 import { Button } from '../../../shared/ui';
 import {
   Coffee,
@@ -204,7 +205,9 @@ export function BaristaPOSPage() {
   });
 
   const { products } = useMenuProducts();
-  const [selectedCategory, setSelectedCategory] = useState<MenuCategory | 'todos'>('todos');
+  const [selectedCategory, setSelectedCategory] = useState<string>('todos');
+  const [categories, setCategories] = useState<BaristaCategory[]>([]);
+  useEffect(() => { void fetchBaristaCategories().then(setCategories).catch(() => setCategories([])); }, []);
   const [cart, setCart] = useState<CartItem[]>(() => loadPosDraft(existingOrderId)?.cart ?? []);
   const [customerName, setCustomerName] = useState(
     () => existingOrder?.customerName ?? loadPosDraft(existingOrderId)?.customerName ?? '',
@@ -249,7 +252,7 @@ export function BaristaPOSPage() {
   const availableProducts = products.filter(
     (p) =>
       p.isAvailable &&
-      (selectedCategory === 'todos' || p.category === selectedCategory),
+      (selectedCategory === 'todos' || (p.categories?.some((category) => category.slug === selectedCategory) ?? p.category === selectedCategory)),
   );
 
   const addToCart = (product: Product) => {
@@ -492,27 +495,13 @@ export function BaristaPOSPage() {
         <div className="flex items-center gap-2 overflow-x-auto pb-2">
           {[
             { id: 'todos', label: 'Todos' },
-            { id: 'espresso', label: 'Espresso & Leche' },
-            { id: 'filtrados', label: 'Filtrados' },
-            { id: 'frias', label: 'Bebidas Frías' },
-            { id: 'cocteles', label: 'Cócteles con Café' },
-            { id: 'pasteleria', label: 'Sal y Dulce' },
-            { id: 'en-grano', label: 'Café en Grano' },
+            ...categories.filter((category) => category.isActive).map((category) => ({ id: category.slug, label: category.name })),
           ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id as MenuCategory | 'todos')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                selectedCategory === cat.id
-                  ? 'bg-gold text-forest font-bold'
-                  : 'bg-forest/60 text-cream/70 hover:bg-forest-light border border-forest-light'
-              }`}
-            >
+            <button key={cat.id} onClick={() => setSelectedCategory(cat.id)} className={"px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer " + (selectedCategory === cat.id ? 'bg-gold text-forest font-bold' : 'bg-forest/60 text-cream/70 hover:bg-forest-light border border-forest-light')}>
               {cat.label}
             </button>
           ))}
         </div>
-
         {/* Fast touchable items grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {availableProducts.map((p) => (
@@ -523,7 +512,7 @@ export function BaristaPOSPage() {
             >
               <div>
                 <span className="text-[10px] text-gold uppercase tracking-wider font-semibold block">
-                  {p.category}
+                  {p.categories?.map((category) => category.name).join(', ') || p.category}
                 </span>
                 <h4 className="font-serif text-sm font-bold text-cream mt-1 line-clamp-2 group-hover:text-gold transition-colors">
                   {p.name}
