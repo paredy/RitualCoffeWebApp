@@ -16,6 +16,7 @@ import { Plus, Search, Edit2, Trash2, AlertTriangle, Coffee, Sparkles, Upload, X
 
 const EXTRACTION_METHODS = [
   { id: 'Hario V60', label: 'Hario V60', key: 'v60' },
+  { id: 'Origami', label: 'Origami', key: 'origami' },
   { id: 'Chemex', label: 'Chemex', key: 'chemex' },
   { id: 'Aeropress', label: 'Aeropress', key: 'aeropress' },
   { id: 'Clever', label: 'Clever Dripper', key: 'clever' },
