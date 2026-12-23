@@ -5,6 +5,16 @@ import { Button, WhatsAppIcon, InstagramIcon } from '../../shared/ui';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 import devBricksLogo from '../../assets/devbricks-logo.png';
 
+const PUBLIC_ROUTE_TITLES: Record<string, string> = {
+  '/': 'Ritual Coffee Lab — Café de Especialidad en Ambato',
+  '/nuestro-cafe': 'Nuestro Café — Ritual Coffee Lab',
+  '/laboratorio': 'El Laboratorio — Ritual Coffee Lab',
+  '/talleres': 'Talleres y Cata — Ritual Coffee Lab',
+  '/menu': 'Menú y Carta — Ritual Coffee Lab',
+  '/visitanos': 'Visítanos — Ritual Coffee Lab',
+  '/login': 'Iniciar Sesión — Ritual Coffee Lab',
+};
+
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
@@ -12,6 +22,10 @@ export function PublicLayout() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    const routeTitle = PUBLIC_ROUTE_TITLES[location.pathname];
+    if (routeTitle) {
+      document.title = routeTitle;
+    }
   }, [location.pathname]);
 
   const navLinks = [

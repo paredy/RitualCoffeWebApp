@@ -8,6 +8,22 @@ export async function configureHttpApp(
   app: NestFastifyApplication,
 ): Promise<void> {
   await app.register(cookie);
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onSend', async (_request, reply) => {
+      reply.header('X-Content-Type-Options', 'nosniff');
+      reply.header('X-Frame-Options', 'SAMEORIGIN');
+      reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+      reply.header(
+        'Permissions-Policy',
+        'camera=(), microphone=(), geolocation=(), payment=()',
+      );
+      reply.header(
+        'Content-Security-Policy',
+        "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'self'",
+      );
+    });
   const settings = app.get(AuthSettings);
   app.enableCors({
     origin: (origin, callback) =>
