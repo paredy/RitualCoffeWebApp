@@ -1,12 +1,30 @@
+import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ClipboardList, PlusCircle, UtensilsCrossed, LogOut, Users, Coffee, LayoutGrid, Tags, Layers } from 'lucide-react';
 import logoImg from '../../assets/RITUAL_Coffee_Lab_LOGO.jpeg';
 import { useAuth } from '../../features/auth/context/AuthContext';
 
+const BARISTA_ROUTE_TITLES: Record<string, string> = {
+  '/barista': 'Órdenes — Ritual Barista',
+  '/barista/orders': 'Órdenes — Ritual Barista',
+  '/barista/pos': 'Tomar Orden — Ritual Barista',
+  '/barista/menu': 'Gestión de Menú — Ritual Barista',
+  '/barista/categories': 'Categorías — Ritual Barista',
+  '/barista/menu-groups': 'Grupos de Menú — Ritual Barista',
+  '/barista/tables': 'Mesas — Ritual Barista',
+  '/barista/coffee-types': 'Tipos de Café — Ritual Barista',
+  '/barista/users': 'Personal — Ritual Barista',
+};
+
 export function BaristaLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+
+  useEffect(() => {
+    document.title =
+      BARISTA_ROUTE_TITLES[location.pathname] ?? 'Ritual Barista — Barra & Cocina';
+  }, [location.pathname]);
 
   const handleLogout = async () => {
     await logout();
