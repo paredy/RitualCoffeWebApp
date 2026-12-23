@@ -49,7 +49,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          navigateFallbackDenylist: [/\/api(?:\/|$)/],
+          navigateFallbackDenylist: [/\/api(?:\/|$)/, /\/robots\.txt$/, /\/sitemap\.xml$/],
           globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,woff2}"],
           runtimeCaching: [
             {

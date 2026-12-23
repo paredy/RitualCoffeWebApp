@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /barista
+Disallow: /login
+Disallow: /api/
+
+Sitemap: https://ritualcoffeelab.com/sitemap.xml
