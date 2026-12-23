@@ -131,7 +131,7 @@ export function VisitUsPage() {
               </div>
               <div>
                 <h4 className="font-serif text-base sm:text-lg font-bold text-cream leading-tight">
-                  Ritual Coffe Lab en Google Maps
+                  Ritual Coffee Lab en Google Maps
                 </h4>
                 <span className="text-[11px] text-cream/70 flex items-center gap-1.5 mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
