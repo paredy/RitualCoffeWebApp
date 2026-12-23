@@ -10,6 +10,7 @@ import { OurCoffeePage } from '../features/public-site/pages/OurCoffeePage';
 import { LabPage } from '../features/public-site/pages/LabPage';
 import { WorkshopsPage } from '../features/public-site/pages/WorkshopsPage';
 import { VisitUsPage } from '../features/public-site/pages/VisitUsPage';
+import { NotFoundPage } from '../features/public-site/pages/NotFoundPage';
 import { MenuPage } from '../features/menu/pages/MenuPage';
 
 // Barista pages
@@ -54,6 +55,10 @@ export const router = createBrowserRouter([
       {
         path: 'login',
         Component: LoginPage,
+      },
+      {
+        path: '*',
+        Component: NotFoundPage,
       },
     ],
   },
@@ -102,9 +107,5 @@ export const router = createBrowserRouter([
         Component: CoffeeTypesPage,
       },
     ],
-  },
-  {
-    path: '*',
-    Component: HomePage,
   },
 ], { basename: import.meta.env.BASE_URL });
